@@ -4,10 +4,15 @@
   "compatibility_date": "2026-06-01",
   "workers_dev": true,
   "preview_urls": false,
-  "build": { "command": "npm run build:cloudflare" },
+  "build": {
+    "command": "npm run build:cloudflare"
+  },
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
     "run_worker_first": true
+  },
+  "vars": {
+    "SHARE_HASH": "0fb423881e193fefffbd6951867a5faa72fc1f919160d292d0d69591ad1cd8b5"
   }
 }

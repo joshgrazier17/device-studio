@@ -1,3 +1,4 @@
+import { matches, openLink, sessionKey } from "./share.mjs";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 
 let keys, issuer;
@@ -6,8 +7,15 @@ const denied = () =>
     status: 403,
     headers: { "Cache-Control": "no-store" },
   });
-export default {
-  async fetch(request, env) {
+async function serve(request, env) {
+  if (
+    new URL(request.url).pathname === "/open" &&
+    !env.ACCESS_AUD &&
+    !env.ACCESS_ISSUER &&
+    env.SHARE_HASH
+  )
+    return openLink(request, env.SHARE_HASH);
+  if (env.ACCESS_AUD || env.ACCESS_ISSUER) {
     const token = request.headers.get("Cf-Access-Jwt-Assertion");
     if (
       !token ||
@@ -30,9 +38,15 @@ export default {
     } catch {
       return denied();
     }
-    if (!["GET", "HEAD"].includes(request.method))
-      return new Response(null, { status: 405 });
-    const asset = await env.ASSETS.fetch(request);
+  } else if (!(await matches(sessionKey(request), env.SHARE_HASH)))
+    return denied();
+  if (!["GET", "HEAD"].includes(request.method))
+    return new Response(null, { status: 405 });
+  return env.ASSETS.fetch(request);
+}
+export default {
+  async fetch(request, env) {
+    const asset = await serve(request, env);
     const response = new Response(asset.body, asset);
     response.headers.set("Cache-Control", "private, no-store");
     response.headers.set("X-Robots-Tag", "noindex, nofollow");

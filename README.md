@@ -38,6 +38,8 @@ In Lighting, enter a six-digit hex colour with or without #. Three-digit shortha
 
 Connect the existing device-studio Worker to this repo in Workers Builds. Set production to main, disable non-production builds, and use `npx wrangler deploy`. Wrangler runs `npm run build:cloudflare` before deployment. Use Node 22 or later.
 
-Protect the production hostname with Cloudflare Access and allow only named team members. Configure the Worker secrets ACCESS_ISSUER (https://TEAM.cloudflareaccess.com without a trailing slash) and ACCESS_AUD (the Access application audience tag). The Worker denies requests without a signed application token. Preview URLs are disabled.
+The /open link carries a random 32-byte base64url key after the #. Keep the full link private. Only its SHA-256 hex digest is stored in SHARE_HASH. To rotate, generate a new key, update the digest and deploy. Old links and sessions stop working. Browser access lasts 30 days per visit to the original link. Downloaded kits continue working independently.
+
+To switch to named team members, protect the production hostname with Cloudflare Access. Configure the Worker secrets ACCESS_ISSUER (https://TEAM.cloudflareaccess.com without a trailing slash) and ACCESS_AUD (the Access application audience tag). Configuring either Access setting disables share links. Preview URLs are disabled.
 
 The web editor and Download local MCP kit link are released together. Reload the editor for updates. Installed MCP copies require replacing the downloaded files. Local recordings and exports stay outside the deployment directory.
