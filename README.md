@@ -33,3 +33,11 @@ In Lighting, enter a six-digit hex colour with or without #. Three-digit shortha
 ## Chat control
 
 [Device Studio MCP](mcp/README.md) renders local PNGs and MP4s from chat in Codex or Claude Desktop.
+
+## Private Cloudflare release
+
+Connect the existing device-studio Worker to this repo in Workers Builds. Set production to main, disable non-production builds, and use `npx wrangler deploy`. Wrangler runs `npm run build:cloudflare` before deployment. Use Node 22 or later.
+
+Protect the production hostname with Cloudflare Access and allow only named team members. Configure the Worker secrets ACCESS_ISSUER (https://TEAM.cloudflareaccess.com without a trailing slash) and ACCESS_AUD (the Access application audience tag). The Worker denies requests without a signed application token. Preview URLs are disabled.
+
+The web editor and Download local MCP kit link are released together. Reload the editor for updates. Installed MCP copies require replacing the downloaded files. Local recordings and exports stay outside the deployment directory.

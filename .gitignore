@@ -20,3 +20,7 @@ node_modules/
 /*.py
 /lens-ui.txt
 /monitor.txt
+
+/dist/
+/.wrangler/
+/.dev.vars*
