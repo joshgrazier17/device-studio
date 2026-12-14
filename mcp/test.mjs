@@ -111,6 +111,17 @@ try {
   });
   console.log(loop);
   assert.equal((await readFile(loop.file)).toString("ascii", 4, 8), "ftyp");
+  const timeline = await call("render_video", {
+    device: "ipad",
+    quality: "720",
+    bank: "Classic",
+    clips: [
+      { media: video.file, start: 0.4, seconds: 0.5, shot: "Orbit" },
+      { media: loop.file, seconds: 0.75, shot: "Slide" },
+    ],
+  });
+  assert.match(timeline.file, /Timeline/);
+  assert.equal((await readFile(timeline.file)).toString("ascii", 4, 8), "ftyp");
 } finally {
   await c.close();
 }

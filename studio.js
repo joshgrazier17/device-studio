@@ -1,3 +1,4 @@
+import { clipEditor } from "./clips";
 import { teasers, glimpses, teaserTarget, teaserShots } from "./teasers";
 import { bindHex } from "./backdrop";
 import {
@@ -400,7 +401,7 @@ function sceneSettings(i, phase, zoom) {
           device === "phone",
           $("orientation").selectedIndex === 1,
           fx.target,
-          !mediaSource,
+          !mediaSource && !video,
         )
       : composed()
         ? compositionAnchor(
@@ -413,7 +414,7 @@ function sceneSettings(i, phase, zoom) {
           ? macroTarget(
               zoom,
               fx.target ??
-                (mediaSource || !$("orientation").selectedIndex
+                (mediaSource || video || !$("orientation").selectedIndex
                   ? [0, 0]
                   : [-0.904, 0.196]),
             )
@@ -637,20 +638,20 @@ view.onwheel = (e) => {
   );
   go(composed() ? t : end);
 };
+function mediaReady(event) {
+  if (event.target === video && !busy && !playing) {
+    model.update();
+    draw();
+    if (modal.open) copyMonitor();
+  }
+}
 function use(media, src, name) {
   pause();
   aiming(false);
   if (url) URL.revokeObjectURL(url);
   video = media.videoWidth ? media : null;
   url = src;
-  if (video)
-    video.onseeked = () => {
-      if (!busy && !playing) {
-        model.update();
-        draw();
-        if (modal.open) copyMonitor();
-      }
-    };
+  if (video) video.onseeked = mediaReady;
   mediaSource = src ? media : null;
   model.source(media);
   const c = document.createElement("canvas");
@@ -663,6 +664,11 @@ function use(media, src, name) {
   if ($("shots").children.length) refreshCards();
   if (src && active === 4 && index < 3) choose(5);
   else go(0);
+}
+function loadFiles(files) {
+  if (busy || modal.open) return;
+  if (files.length > 1) clips.add([...files]);
+  else load(files[0]);
 }
 async function load(file) {
   if (!file || busy || modal.open) return;
@@ -690,7 +696,7 @@ async function load(file) {
 }
 $("drop").onclick = () => $("file").click();
 $("file").onchange = (e) => {
-  load(e.target.files[0]);
+  loadFiles(e.target.files);
   e.target.value = "";
 };
 $("clear").onclick = () => use(demo());
@@ -706,7 +712,7 @@ window.ondragleave = () => document.body.classList.remove("over");
 window.ondrop = (e) => {
   e.preventDefault();
   window.ondragleave();
-  load(e.dataTransfer.files[0]);
+  loadFiles(e.dataTransfer.files);
 };
 function save(blob, ext) {
   const a = document.createElement("a");
@@ -715,9 +721,11 @@ function save(blob, ext) {
     (device === "phone" ? "iPhone-18-Pro-" : "iPad-") +
     banks[active].name +
     (ext !== "png" && scope.value !== "one"
-      ? scope.value === "mix"
-        ? "-Mix-" + mixPlan.total / 30 + "s"
-        : ""
+      ? scope.value === "clips"
+        ? "-Timeline"
+        : scope.value === "mix"
+          ? "-Mix-" + mixPlan.total / 30 + "s"
+          : ""
       : "-" + shot()[0]) +
     "." +
     ext;
@@ -748,10 +756,46 @@ let mixPlan;
 let previewRAF,
   original,
   position = 0;
+const clips = clipEditor({
+  shots: () => edits,
+  initialShot: (j) =>
+    banks[active] === launch ? 5 - (j % 3) : j % edits.length,
+  refresh: () => {
+    if (!clips.plan()) switchSource();
+    details();
+    editStrip();
+  },
+  focus: previewAt,
+  loaded: () => {
+    scope.value = "clips";
+    if (!modal.open) $("exportBtn").click();
+    else shuffle();
+  },
+});
+function switchSource(clip) {
+  const source = clip?.media ?? mediaSource ?? demo();
+  const next = source.videoWidth ? source : null;
+  if (video === next) return false;
+  video?.pause();
+  video = next;
+  if (video) video.onseeked = mediaReady;
+  model.source(source);
+  return true;
+}
+function sourceTime(cut, frame) {
+  return cut.clip
+    ? Math.min(
+        video.duration - 0.0001,
+        cut.clip.start + (frame - cut.offset) / 30,
+      )
+    : (frame / 30) % video.duration;
+}
 const planNow = () =>
-  scope.value === "mix"
-    ? mixPlan
-    : timeline(scope.value === "all", original?.index ?? index);
+  scope.value === "clips"
+    ? clips.plan()
+    : scope.value === "mix"
+      ? mixPlan
+      : timeline(scope.value === "all", original?.index ?? index);
 const mixAudio = (plan) =>
   music(plan, $("sound").value, +$("volume").value / 100);
 function stopEdit() {
@@ -787,7 +831,11 @@ function previewAt(p, seekVideo = true) {
   position = p;
   const frame = Math.min(plan.total - 0.0001, p * plan.total);
   const j = plan.cuts.findIndex((c) => frame < c.offset + c.frames);
-  if (seekVideo && video) video.currentTime = (frame / 30) % video.duration;
+  const changed = switchSource(plan.cuts[j].clip);
+  if (video && (seekVideo || changed)) {
+    video.currentTime = sourceTime(plan.cuts[j], frame);
+    if (!seekVideo) playMedia();
+  }
   showFrame(plan, frame, plan.cuts[j]);
   copyMonitor();
   $("scrub").value = p;
@@ -799,6 +847,7 @@ function previewAt(p, seekVideo = true) {
     $("strip").dataset.current = String(j);
     select("strip", j);
     select("order", j);
+    select("clipRows", j);
   }
 }
 function editStrip() {
@@ -807,7 +856,15 @@ function editStrip() {
   $("strip").replaceChildren();
   $("strip").dataset.current = "";
   $("watch").disabled = $("scrub").disabled = !plan;
-  if (!plan) return;
+  if (!plan) {
+    $("cutLabel").textContent = "";
+    $("clock").textContent = "0s";
+    $("scrub").value = 0;
+    fill($("scrub"));
+    draw();
+    copyMonitor();
+    return;
+  }
   for (const [i, cut] of plan.cuts.entries()) {
     const btn = document.createElement("button");
     btn.title = edits[cut.i][0];
@@ -845,6 +902,7 @@ $("scrub").oninput = () => {
 };
 modal.onclose = () => {
   stopEdit();
+  switchSource();
   if (original) {
     index = original.index;
     go(original.t);
@@ -930,10 +988,7 @@ function rows() {
 }
 
 function details() {
-  const plan =
-    scope.value === "mix"
-      ? mixPlan
-      : timeline(scope.value === "all", original?.index ?? index);
+  const plan = planNow();
   $("render").disabled = !plan;
   $("render").textContent = $("batch").checked
     ? "Save ZIP · 4 videos"
@@ -946,9 +1001,15 @@ function details() {
       $("fps").value +
       " fps · " +
       lengthLabel(plan.total / 30)
-    : "Enter a whole number from 1 to 120 seconds.";
+    : scope.value === "clips"
+      ? "Add videos to start a timeline."
+      : "Enter a whole number from 1 to 120 seconds.";
 }
 function shuffle() {
+  stopEdit();
+  switchSource();
+  $("clipPanel").hidden = scope.value !== "clips";
+  if (scope.value === "clips") clips.render();
   const enabled = scope.value === "mix";
   $("mix").hidden = !enabled;
   if (enabled) {
@@ -1001,10 +1062,7 @@ $("render").onclick = async () => {
   stopEdit();
   const prev = original.t,
     prevIndex = original.index,
-    plan =
-      scope.value === "mix"
-        ? mixPlan
-        : timeline(scope.value === "all", original?.index ?? index);
+    plan = planNow();
   busy = true;
   document.querySelector(".export-grid").inert = true;
   cancelled = false;
@@ -1065,8 +1123,9 @@ $("render").onclick = async () => {
         if (f >= cuts[cursor].offset + cuts[cursor].frames) cursor++;
         const cut = cuts[cursor];
 
+        switchSource(cut.clip);
         if (video) {
-          const at = (i / fps) % video.duration;
+          const at = sourceTime(cut, f);
           if (video.seeking || Math.abs(video.currentTime - at) > 0.0001)
             await new Promise((resolve, reject) => {
               const timeout = setTimeout(() => {
@@ -1143,6 +1202,7 @@ $("render").onclick = async () => {
         false;
     progress.hidden = true;
     original = null;
+    switchSource();
     modal.close();
     resize();
     go(prev);

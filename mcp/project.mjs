@@ -35,8 +35,8 @@ async function findConfig(dir) {
 
 export async function resolveProject(args, style, kind) {
   const { projectDir, ...options } = args;
-  const mediaDir =
-    options.media && isAbsolute(options.media) ? dirname(options.media) : null;
+  const source = options.media ?? options.clips?.[0]?.media;
+  const mediaDir = source && isAbsolute(source) ? dirname(source) : null;
   const path = await findConfig(projectDir ?? mediaDir ?? process.cwd());
   let defaults = {};
   if (path) {
@@ -54,7 +54,8 @@ export async function resolveProject(args, style, kind) {
       );
     defaults = result.data;
   }
-  if (options.bank && options.bank !== (defaults.bank ?? "X posts")) delete defaults.shot;
+  if (options.bank && options.bank !== (defaults.bank ?? "X posts"))
+    delete defaults.shot;
   if (options.device && options.device !== (defaults.device ?? "phone"))
     delete defaults.finish;
   if (options.scope && options.scope !== "one") delete defaults.shot;

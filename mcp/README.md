@@ -67,3 +67,22 @@ For Claude Code, run this from the studio checkout to register for your user acc
 ```sh
 claude mcp add --scope user device_studio -- "$(command -v node)" "$PWD/mcp/server.mjs"
 ```
+
+## Multi-video timeline
+
+In the editor, drop several videos together or choose **Export video → Include → Clip timeline**. Add, trim and reorder clips, choose an angle per clip from the current bank, and use the numbered strip to preview cuts. The timeline is kept in the current page session. Save setup excludes local recordings.
+
+In render_video pass an ordered clips array instead of a single media path. Each clip uses an absolute video path, optional start time, required length in seconds and optional shot name. Each shot spans its clip. The export is silent by default and the duration comes from the clips, rounded to the nearest 1/30 second each.
+
+```json
+{
+  "device": "ipad",
+  "ratio": "9:16",
+  "bank": "Classic",
+  "background": "#181310",
+  "clips": [
+    {"media": "/path/heart.mp4", "start": 0.2, "seconds": 3, "shot": "Orbit"},
+    {"media": "/path/brain.mp4", "start": 1, "seconds": 2.5, "shot": "Slide"}
+  ]
+}
+```

@@ -49,6 +49,11 @@ function register(name, kind, description, inputSchema) {
     },
     async (args, extra) => {
       try {
+        if (args.clips) {
+          if (args.media || args.shot || args.speed || args.scope !== "one")
+            throw Error("Use clips instead of media, shot, speed or scope.");
+          args.scope = "clips";
+        }
         if (args.scope && args.scope !== "one" && (args.shot || args.speed))
           throw Error("Use shot and speed only for a single shot.");
         const progressToken = extra._meta?.progressToken;
@@ -95,9 +100,23 @@ register(
 register(
   "render_video",
   "video",
-  "Save a local MP4 mockup. Choose one shot, all six in order, or a random mix. Returns an absolute path.",
+  "Save a local MP4 mockup. Use clips for an ordered multi-video timeline, or choose one shot, all six or a random mix. Returns an absolute path.",
   {
     ...common,
+    clips: z
+      .array(
+        z.object({
+          media: z.string().min(1),
+          start: z.number().nonnegative().default(0),
+          seconds: z.number().min(0.1),
+          shot: z.string().optional(),
+        }),
+      )
+      .min(1)
+      .optional()
+      .describe(
+        "Ordered local videos with per-clip start and length in seconds and optional shot. Overrides global duration.",
+      ),
     scope: z.enum(["one", "all", "mix"]).default("one"),
     seconds: z
       .number()

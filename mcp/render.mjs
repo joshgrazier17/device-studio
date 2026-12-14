@@ -78,6 +78,9 @@ function configure(o) {
 
 export async function studio(options, signal) {
   const input = await mediaPath(options.media);
+  const paths = await Promise.all(
+    (options.clips || []).map((clip) => mediaPath(clip.media)),
+  );
   const browser = await chromium.launch({
     channel: "chrome",
     args: ["--enable-unsafe-swiftshader"],
@@ -110,6 +113,36 @@ export async function studio(options, signal) {
       }
       const catalog = await p.evaluate(configure, options);
       if (catalog) return catalog;
+      if (paths.length) {
+        await p.setInputFiles("#clipFiles", paths);
+        await p.waitForFunction(
+          (n) => document.querySelectorAll("#clipRows>div").length === n,
+          paths.length,
+        );
+        await p.evaluate((clips) => {
+          clips.forEach(({ start, seconds, shot }, i) => {
+            const row = () => document.getElementById("clipRows").children[i];
+            function apply(el, value) {
+              el.value = value;
+              el.dispatchEvent(new Event("change"));
+            }
+            if (shot) {
+              const select = row().querySelector("select");
+              const option = Array.from(select.options).find(
+                (o) => o.text.toLowerCase() === shot.toLowerCase(),
+              );
+              if (!option) throw Error("Unknown shot for clip " + (i + 1));
+              apply(select, option.value);
+            }
+            for (const [j, v] of [start, seconds].entries()) {
+              const input = row().querySelectorAll("input")[j];
+              if (v > Number(input.max) + 0.00001)
+                throw Error("Trim exceeds video duration for clip " + (i + 1));
+              apply(input, v);
+            }
+          });
+        }, options.clips);
+      }
       const still = options.kind === "image";
       const [download] = await Promise.all([
         p.waitForEvent("download", { timeout: 900000 }),

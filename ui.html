@@ -145,15 +145,19 @@
           <h3>Screen</h3>
           <button id="clear" class="plain" hidden>Remove</button>
         </div>
-        <input hidden id="file" type="file" accept="image/*,video/*" /><button
-          id="drop"
-        >
+        <input
+          hidden
+          id="file"
+          multiple
+          type="file"
+          accept="image/*,video/*"
+        /><button id="drop">
           <img id="thumb" alt="" /><svg viewBox="0 0 24 24">
             <path d="M5 12h14M12 5v14" />
           </svg>
           <div>
             <span id="filename">Add image or video</span
-            ><small>Drop, paste or browse</small>
+            ><small>Drop or browse · Multi-select videos</small>
           </div>
         </button>
         <div class="seg" id="fit">
@@ -312,8 +316,16 @@
           <option value="one">Current shot</option>
           <option value="all">All 6 shots in order</option>
           <option value="mix">Random mix</option>
+          <option value="clips">Clip timeline</option>
         </select></label
       >
+      <section id="clipPanel" hidden>
+        <div class="pair">
+          Clip timeline<button id="addClips">+ Add videos</button>
+        </div>
+        <input id="clipFiles" hidden type="file" multiple accept="video/*" />
+        <div id="clipRows"></div>
+      </section>
       <div id="mix" hidden>
         <label class="pair"
           >Length in seconds<input
@@ -368,7 +380,7 @@
         1:1</label
       >
       <p id="details"></p>
-      <small>Footage loops to fit. Motion blur is applied on export.</small
+      <small>Motion blur is applied on export.</small
       ><button class="dark" id="render">Save MP4</button
       ><progress hidden id="progress" max="1"></progress>
     </div>
