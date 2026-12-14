@@ -1,0 +1,22 @@
+node_modules/
+.DS_Store
+/iPad Studio.html
+/*.zip
+/*.mp4
+/*.webm
+/*.mov
+/*.jpg
+/*.jpeg
+/*.pdf
+/*.png
+!/home-clean.png
+/*.wav
+/*.mp3
+/*.swift
+/*.cjs
+!/build.cjs
+/delivery/
+/pack-check/
+/*.py
+/lens-ui.txt
+/monitor.txt

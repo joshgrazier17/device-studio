@@ -1,0 +1,1041 @@
+<!doctype html><meta charset="utf-8" /><meta
+  name="viewport"
+  content="width=device-width,initial-scale=1"
+/><title>Frame · Device Studio</title>
+<style>
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    margin: 0;
+    background: #f5f5f6;
+    color: #1d1e22;
+    font:
+      13px -apple-system,
+      BlinkMacSystemFont,
+      Arial,
+      sans-serif;
+    --accent: #345dfb;
+    --line: #e4e5e9;
+  }
+  header,
+  .row,
+  button,
+  .seg,
+  .bar,
+  .pair {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+  header {
+    height: 66px;
+    background: white;
+    border-bottom: 1px solid var(--line);
+    padding: 0 24px;
+  }
+  b {
+    font-size: 19px;
+    letter-spacing: -0.8px;
+  }
+  small,
+  .hint {
+    font-size: 12px;
+    color: #72757d;
+  }
+  header span {
+    color: #c1c3cb;
+    margin: 0 4px;
+  }
+  button,
+  select,
+  input {
+    font: inherit;
+    color: inherit;
+  }
+  button,
+  select {
+    cursor: pointer;
+    border: 1px solid var(--line);
+    padding: 0 12px;
+    height: 34px;
+    border-radius: 9px;
+    background: #fff;
+    font-weight: 500;
+    justify-content: center;
+  }
+  button:hover,
+  select:hover {
+    background: #f2f4fa;
+  }
+  .push {
+    margin-left: auto;
+  }
+  .dark,
+  .dark:hover {
+    background: #191a1e;
+    color: white;
+    border: 0;
+  }
+  .dark:hover {
+    opacity: 0.85;
+  }
+  svg {
+    width: 17px;
+    height: 17px;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.65;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 308px;
+    height: calc(100dvh - 66px);
+  }
+  article {
+    padding: 20px 26px;
+    display: flex;
+    flex-direction: column;
+    min-height: 578px;
+    gap: 16px;
+  }
+  aside {
+    overflow: auto;
+    background: white;
+    border-left: 1px solid var(--line);
+  }
+  section {
+    padding: 20px;
+    border-bottom: 1px solid var(--line);
+  }
+  h3 {
+    font-size: 14px;
+    margin: 0;
+    font-weight: 600;
+    letter-spacing: -0.25px;
+  }
+  .pair {
+    justify-content: space-between;
+  }
+  .stage {
+    min-height: 240px;
+    flex: 1;
+    position: relative;
+    display: grid;
+    place-items: center;
+  }
+  #view {
+    position: absolute;
+    border-radius: 5px;
+    box-shadow:
+      0 1px 6px #10162a12,
+      0 0 0 1px #00000009;
+    cursor: grab;
+    touch-action: none;
+  }
+  #view:active {
+    cursor: grabbing;
+  }
+  .bar {
+    margin: 0 auto;
+    width: 100%;
+    gap: 14px;
+  }
+  .bar button {
+    padding: 0;
+    width: 34px;
+    flex: none;
+    border-radius: 50%;
+  }
+  #time {
+    font:
+      12px ui-monospace,
+      monospace;
+    white-space: nowrap;
+  }
+  input[type="range"] {
+    width: 100%;
+    min-width: 0;
+    appearance: none;
+    background: linear-gradient(
+      to right,
+      var(--ink, #24252b) var(--p),
+      #e8e9ed var(--p)
+    );
+    border-radius: 10px;
+    height: 4px;
+    margin: 0;
+    cursor: pointer;
+  }
+  input::-webkit-slider-thumb {
+    appearance: none;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: white;
+    box-shadow:
+      0 1px 4px #0003,
+      0 0 0 1px #0001;
+  }
+  #seek {
+    --ink: var(--accent);
+  }
+  #seek::-webkit-slider-thumb {
+    background: var(--ink);
+  }
+  #shots {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 10px;
+  }
+  #shots button {
+    height: auto;
+    flex-direction: column;
+    gap: 4px;
+    padding: 6px 0 10px;
+    font-size: 12px;
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  #shots img {
+    height: clamp(45px, 7vh, 78px);
+    max-width: 100%;
+    object-fit: contain;
+  }
+  #shots .on {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
+    color: var(--accent);
+  }
+  #drop {
+    margin: 15px 0 12px;
+    border: 1px dashed #c8cad3;
+    background: #fafafb;
+    height: 75px;
+    width: 100%;
+    justify-content: start;
+    text-align: left;
+    gap: 14px;
+  }
+  #drop:hover,
+  .over #drop {
+    border-color: var(--accent);
+    background: #eff3ff;
+  }
+  #thumb {
+    width: 65px;
+    height: 48px;
+    border-radius: 5px;
+    object-fit: cover;
+  }
+  #filename {
+    display: block;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    max-width: 151px;
+    margin-bottom: 5px;
+  }
+  .seg {
+    border-radius: 9px;
+    padding: 3px;
+    background: #f2f2f5;
+    gap: 2px;
+  }
+  .seg button {
+    font-size: 12px;
+    flex: 1;
+    background: transparent;
+    border: none;
+    height: 27px;
+    border-radius: 7px;
+    color: #656870;
+  }
+  .seg .on {
+    background: white;
+    box-shadow: 0 1px 4px #0002;
+    color: #131418;
+  }
+  #ends {
+    margin: 16px 0;
+  }
+  .control {
+    display: grid;
+    grid-template-columns: 60px 1fr 54px;
+    align-items: center;
+    gap: 10px;
+    margin: 11px 0;
+    font-size: 12px;
+  }
+  .control output {
+    text-align: center;
+    background: #f5f5f7;
+    border-radius: 6px;
+    padding: 6px 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .plain {
+    border: 0;
+    height: auto;
+    padding: 3px;
+    color: #767980;
+    font-size: 12px;
+  }
+  .swatch {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid #0001;
+  }
+  .swatch.on {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  #colors {
+    margin: 18px 2px;
+    gap: 12px;
+  }
+  input[type="color"] {
+    width: 30px;
+    height: 30px;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    background: none;
+  }
+  input::-webkit-color-swatch {
+    border-radius: 6px;
+    border: 1px solid #ddd;
+  }
+  select {
+    height: 30px;
+    font-size: 12px;
+    padding: 0 6px;
+  }
+  dialog {
+    border: 0;
+    padding: 25px;
+    width: 330px;
+    border-radius: 17px;
+    box-shadow: 0 15px 55px #0002;
+  }
+  dialog::backdrop {
+    background: #16182155;
+  }
+  dialog .pair {
+    margin-bottom: 18px;
+  }
+  dialog button.dark {
+    width: 100%;
+    margin-top: 20px;
+  }
+  progress {
+    width: 100%;
+  }
+  [hidden] {
+    display: none !important;
+  }
+  @media (max-width: 900px) {
+    main {
+      grid-template-columns: minmax(0, 1fr) 267px;
+    }
+    article {
+      padding: 14px;
+    }
+    section {
+      padding: 15px;
+    }
+    #shots {
+      grid-template-columns: repeat(3, 1fr);
+    }
+    .hint {
+      display: none;
+    }
+    #shots img {
+      height: 40px;
+    }
+  }
+  @media (max-width: 680px) {
+    main {
+      display: block;
+    }
+    article {
+      height: 76vh;
+    }
+    header {
+      padding: 0 10px;
+    }
+    header span,
+    header small,
+    #remember {
+      display: none;
+    }
+    aside {
+      overflow: visible;
+    }
+  }
+  #tabs {
+    margin: 16px 18px 0;
+  }
+  #tabs button {
+    height: 31px;
+  }
+  #tabs .on {
+    color: var(--accent);
+    font-weight: 600;
+  }
+  #pick {
+    width: 100%;
+    margin: 12px 0 8px;
+  }
+  #pick.active {
+    color: white;
+    background: var(--accent);
+  }
+  #lens small {
+    display: block;
+    line-height: 1.45;
+  }
+  #lens .seg {
+    margin-top: 14px;
+  }
+  #lens .control {
+    grid-template-columns: 68px 1fr 46px;
+  }
+  #lens h3 {
+    margin-bottom: 5px;
+  }
+  #view.aim {
+    cursor: crosshair;
+  }
+  #marker {
+    position: absolute;
+    width: 26px;
+    height: 26px;
+    pointer-events: none;
+    border: 2px solid white;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    box-shadow:
+      0 0 0 1px #0006,
+      inset 0 0 0 1px #0006;
+  }
+  #banks {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  #banks button {
+    font-size: 12px;
+    border-radius: 18px;
+    padding: 0 11px;
+    height: 31px;
+    gap: 6px;
+  }
+  #banks i {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px #0002;
+  }
+  #banks .on {
+    background: #202126;
+    color: white;
+    border-color: #202126;
+  }
+  #banks .on i {
+    box-shadow: 0 0 0 1px #fff7;
+  }
+  #resetBank {
+    white-space: nowrap;
+  }
+  #shots button {
+    padding: 0 0 9px;
+    gap: 8px;
+  }
+  #shots img {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16/9;
+    object-fit: cover;
+  }
+  @media (max-width: 950px) {
+    #banks button {
+      padding: 0 7px;
+      font-size: 11px;
+    }
+    #shots img {
+      height: 45px;
+    }
+  }
+  #device {
+    font-weight: 600;
+  }
+  #shots img {
+    object-fit: contain;
+  }
+  #shots button {
+    min-width: 0;
+  }
+  @media (max-width: 1100px) {
+    .hint {
+      display: none;
+    }
+  }
+  @media (max-width: 740px) {
+    article > .pair:first-child > .row {
+      flex-wrap: wrap;
+      gap: 3px;
+    }
+    #device,
+    #ratio,
+    #orientation {
+      font-size: 11px;
+      padding: 0 2px;
+    }
+  }
+  #thumb {
+    object-fit: contain;
+    background: #eeeef1;
+  }
+  #finishes {
+    gap: 11px;
+  }
+  #finishes .swatch {
+    width: 23px;
+    height: 23px;
+  }
+  #finishes [aria-pressed="true"] {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  #finishRow {
+    margin: 19px 20px 0;
+  }
+  #finishRow small {
+    display: block;
+    margin-top: 3px;
+  }
+  #mix input {
+    width: 78px;
+    padding: 6px;
+    border-radius: 7px;
+    border: 1px solid var(--line);
+  }
+  #mix {
+    border-block: 1px solid var(--line);
+    padding: 14px 0;
+  }
+  #mix .pair {
+    margin: 0 0 12px;
+  }
+  #order {
+    max-height: 156px;
+    overflow: auto;
+    line-height: 1.7;
+    font-size: 12px;
+  }
+  #order div {
+    display: flex;
+    justify-content: space-between;
+    font-variant-numeric: tabular-nums;
+  }
+  #order span {
+    color: #737781;
+  }
+  #modal {
+    width: 360px;
+  }
+  #banks button:nth-child(5) i {
+    background: linear-gradient(135deg, #f4d7bc, #424165) !important;
+  }
+  #banks button:nth-child(6) {order:-1}
+  #banks button:nth-child(6) i {background:linear-gradient(120deg,#ff674b,#61e98d,#628cff)!important}
+  #banks button:nth-child(5) {
+    order: -2;
+  }
+  #banks button {
+    padding: 0 9px;
+  }
+  @media (max-width: 1140px) {
+    #banks button {
+      font-size: 11px;
+      padding: 0 7px;
+    }
+    #banks i {
+      display: none;
+    }
+  }
+  #modal {
+    width: min(880px, 96vw);
+    max-height: 94dvh;
+    padding: 22px;
+  }
+  .export-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 310px;
+    gap: 22px;
+  }
+  .monitor {
+    background: #141519;
+    color: white;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 16px;
+    gap: 12px;
+    border-radius: 12px;
+    min-width: 0;
+  }
+  #monitor {
+    width: 100%;
+    height: clamp(180px, 48vh, 510px);
+    object-fit: contain;
+    margin: auto 0;
+  }
+  #watch {
+    margin: 0;
+    width: 31px;
+    background: white;
+    color: black;
+    font-size: 11px;
+  }
+  #strip {
+    display: flex;
+    gap: 2px;
+    width: 100%;
+    overflow: hidden;
+    border-radius: 5px;
+  }
+  #strip button {
+    height: 24px;
+    border: 0;
+    padding: 0;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    font-size: 10px;
+    background: #363841;
+    border-radius: 2px;
+    color: white;
+  }
+  #strip .on {
+    background: #4869fd;
+  }
+  #cutLabel {
+    color: #dfdfe3;
+  }
+  #clock {
+    font-variant-numeric: tabular-nums;
+    min-width: 38px;
+  }
+  #order .now {
+    color: #345dfb;
+  }
+  #order select {
+    border: 0;
+    background: #f4f5f7;
+    height: 24px;
+    width: 126px;
+  }
+  #order > div {
+    margin: 3px 0;
+    gap: 5px;
+    align-items: center;
+  }
+  #order button {
+    height: 22px;
+    padding: 3px 7px;
+  }
+  #mix {
+    margin-bottom: 14px;
+  }
+  #order {
+    max-height: 108px;
+  }
+  #details {
+    font-variant-numeric: tabular-nums;
+    font-weight: 500;
+  }
+  #songName {
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  @media (max-width: 760px) {
+    .export-grid {
+      grid-template-columns: 1fr;
+    }
+    #monitor {
+      height: 25vh;
+    }
+  }
+  article {
+    min-width: 0;
+    gap: 12px;
+    padding: 16px 22px;
+  }
+  .stage {
+    background:
+      radial-gradient(#0d132012 0.72px, transparent 0.8px) center/13px 13px,
+      #e9eaee;
+    border: 1px solid #dfe1e6;
+    border-radius: 13px;
+    overflow: hidden;
+  }
+  #view {
+    border-radius: 1px;
+    box-shadow: 0 4px 24px #080e2020;
+  }
+  #shots button {
+    gap: 6px;
+    padding-bottom: 7px;
+  }
+  #shots img {
+    height: clamp(56px, 9vh, 110px);
+    object-fit: cover;
+  }
+  #exportBtn {
+    background: #315aea;
+  }
+  #exportBtn:hover {
+    background: #244ad5;
+  }
+  #order .on select {
+    color: var(--accent);
+  }
+  #modal {
+    overflow: auto;
+  }
+  #modal .pair {
+    margin-bottom: 12px;
+  }
+  #modal .monitor {
+    position: sticky;
+    top: 0;
+    align-self: start;
+  }
+  #monitor {
+    height: clamp(190px, 49vh, 475px);
+  }
+  #modal #mix {
+    padding: 10px 0;
+  }
+  #modal #mix .pair {
+    margin-bottom: 8px;
+  }
+  #modal #render {
+    margin-top: 10px;
+  }
+  @media (max-width: 920px) {
+    #shots img {
+      height: 45px;
+    }
+    article {
+      padding: 10px;
+    }
+  }
+  @media (max-width: 760px) {
+    #modal .monitor {
+      position: static;
+    }
+    #monitor {
+      height: 25vh;
+    }
+  }
+</style>
+<header>
+  <svg style="width: 29px; height: 29px; stroke-width: 2" viewBox="0 0 24 24">
+    <rect x="3" y="6" width="14" height="15" rx="3" />
+    <path d="M7 3h10q4 0 4 4v10M7 10h6v7H7z" fill="currentColor" /></svg
+  ><b>Frame</b><span>/</span><small>Device Studio</small
+  ><button class="push" id="remember">Save setup</button
+  ><button id="save">Save PNG</button
+  ><button id="exportBtn" class="dark">
+    <svg viewBox="0 0 24 24">
+      <path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5" /></svg
+    >Export video
+  </button>
+</header>
+<main>
+  <article>
+    <div class="pair">
+      <div class="row">
+        <select id="device" aria-label="Device">
+          <option value="ipad">13″ iPad Pro</option>
+          <option value="phone">iPhone 18 Pro</option></select
+        ><select id="ratio" aria-label="Aspect ratio">
+          <option value="16">16:9 · Landscape</option>
+          <option value="9">9:16 · Vertical</option>
+          <option value="1">1:1 · Square</option>
+          <option value="4">4:3 · Classic</option>
+          <option value="5">4:5 · Social</option></select
+        ><select id="orientation" aria-label="Device orientation">
+          <option>Landscape</option>
+          <option>Portrait</option>
+        </select>
+      </div>
+      <span class="hint">Drag to rotate · Scroll to zoom</span>
+    </div>
+    <div class="stage">
+      <canvas id="view"></canvas>
+      <div hidden id="marker"></div>
+    </div>
+    <div class="bar">
+      <button class="dark" id="play" aria-label="Play"></button
+      ><input
+        type="range"
+        id="seek"
+        aria-label="Playhead"
+        min="0"
+        max="1"
+        step=".001"
+      /><span id="time"></span
+      ><select
+        id="duration"
+        aria-label="Base duration"
+        title="Base duration at 1× speed"
+      ></select>
+    </div>
+    <div class="pair">
+      <div id="banks"></div>
+      <label class="row push" style="white-space: nowrap; font-size: 12px"
+        ><input id="sequence" type="checkbox" />Play bank</label
+      >
+      <button
+        class="plain"
+        id="resetBank"
+        title="Restore the current bank’s shots, lighting and lens settings"
+      >
+        Reset bank
+      </button>
+    </div>
+    <div id="shots"></div>
+  </article>
+  <aside>
+    <div class="seg" id="tabs">
+      <button class="on">Camera</button><button>Lens effects</button>
+    </div>
+    <div class="pair" id="finishRow">
+      <div>
+        <h3>Finish</h3>
+        <small id="finishName"></small>
+      </div>
+      <div
+        id="finishes"
+        class="row"
+        role="group"
+        aria-label="Device finish"
+      ></div>
+    </div>
+    <div id="editor">
+      <section>
+        <div class="pair">
+          <h3>Screen</h3>
+          <button id="clear" class="plain" hidden>Remove</button>
+        </div>
+        <input hidden id="file" type="file" accept="image/*,video/*" /><button
+          id="drop"
+        >
+          <img id="thumb" alt="" />
+          <div>
+            <span id="filename">Add image or video</span
+            ><small>Drop, paste or browse</small>
+          </div>
+        </button>
+        <div class="seg" id="fit">
+          <button class="on">Fill</button><button>Fit</button
+          ><button>Stretch</button>
+        </div>
+      </section>
+      <section>
+        <div class="pair">
+          <h3>Camera</h3>
+          <button class="plain" id="reset">Reset shot</button>
+        </div>
+        <div class="seg" id="ends">
+          <button class="on">Start</button><button>End</button>
+        </div>
+        <div id="targetTools" hidden><div class="pair"><button class="plain" id="targetPick">Pick zoom target</button><button class="plain" id="targetReset">Reset target</button></div><small id="targetHelp">Applies to all six shots. Adjust pixels in Effects.</small></div>
+        <div id="params"></div>
+        <label class="control" style="grid-template-columns: 70px 1fr 54px"
+          >Pan speed<input
+            id="speed"
+            type="range"
+            min="0.25"
+            max="4"
+            step="0.05"
+            value="1" /><output id="rate"></output
+        ></label>
+        <small id="timing"></small>
+        <div class="pair" style="margin-top: 16px">
+          Motion<select id="ease">
+            <option value="Linear">Constant</option>
+            <option value="Cruise">Gentle variation</option>
+          </select>
+        </div>
+      </section>
+      <section>
+        <div class="pair">
+          <h3>Studio</h3>
+          <select id="lighting" aria-label="Lighting">
+            <option value="0">Softbox</option>
+            <option value="1">Strip light</option>
+            <option value="2">Amber key</option>
+            <option value="3">Blue rim</option>
+          </select>
+        </div>
+        <label class="pair" style="margin-top: 14px"
+          >Backdrop<select id="stage">
+            <option value="0">Solid colour</option>
+            <option value="1">Cool satin</option>
+            <option value="2">Limestone</option>
+            <option value="3">Sunset</option>
+            <option value="4">Indigo</option>
+            <option value="5">Graphite</option>
+          </select></label
+        >
+        <div class="row" id="colors"></div>
+        <div id="lights"></div>
+      </section>
+    </div>
+    <div hidden id="lens">
+      <section id="oledPanel"><h3>OLED display</h3><small>Visible at macro distances in the Pixels bank.</small><div id="oled"></div></section>
+      <section>
+        <div class="pair">
+          <h3>Depth of field</h3>
+          <button id="centre" class="plain">Centre</button>
+        </div>
+        <div class="seg" id="mode">
+          <button class="on">Depth</button><button>Spot</button>
+        </div>
+        <button id="pick">◎ &nbsp; Pick focus point</button>
+        <small id="tip" aria-live="polite"></small>
+        <div id="dof"></div>
+      </section>
+      <section>
+        <h3>Halation</h3>
+        <small>Colour the glow around bright edges.</small>
+        <div class="seg" id="tones">
+          <button class="on">Film</button><button>Gold</button
+          ><button>Rose</button><button>Ice</button>
+        </div>
+        <div id="halation"></div>
+      </section>
+      <section>
+        <div class="pair">
+          <button id="bypass">View original</button
+          ><button class="plain" id="resetLens">Reset effects</button>
+        </div>
+      </section>
+    </div>
+  </aside>
+</main>
+<dialog id="modal">
+  <div class="pair">
+    <b>Export video</b><button class="plain" id="closeBtn">Cancel</button>
+  </div>
+  <div class="export-grid">
+    <div class="monitor">
+      <canvas id="monitor"></canvas>
+      <div class="bar">
+        <button id="watch" class="dark" aria-label="Play edit">▶</button
+        ><input
+          aria-label="Edit position"
+          id="scrub"
+          type="range"
+          min="0"
+          max="1"
+          step=".0001"
+          value="0"
+        /><span id="clock">0s</span>
+      </div>
+      <div id="strip"></div>
+      <small id="cutLabel"></small>
+    </div>
+    <div class="export-options">
+      <div class="pair">
+        Resolution<select id="quality">
+          <option value="1080">1080p</option>
+          <option value="2160">4K</option>
+          <option value="720">720p</option>
+        </select>
+      </div>
+      <label class="pair"
+        >Frame rate<select id="fps">
+          <option value="30">30 fps</option>
+          <option value="60">60 fps</option>
+          <option value="24">24 fps</option>
+        </select></label
+      >
+      <label class="pair"
+        >Include<select id="scope">
+          <option value="one">Current shot</option>
+          <option value="all">All 6 shots in order</option>
+          <option value="mix">Random mix</option>
+        </select></label
+      >
+      <div id="mix" hidden>
+        <label class="pair"
+          >Length in seconds<input
+            id="mixLength"
+            type="number"
+            min="1"
+            max="120"
+            step="1"
+            value="15"
+            required
+        /></label>
+        <label class="pair"
+          >Cut pace<select id="pace">
+            <option value="1.25">Fast</option>
+            <option value="2.5" selected>Medium</option>
+            <option value="4">Slow</option>
+          </select></label
+        >
+        <div class="pair">
+          <strong id="count"></strong
+          ><button id="shuffle">Shuffle again</button>
+        </div>
+        <div id="order"></div>
+      </div>
+      <label class="pair"
+        >Motion blur<select id="shutter">
+          <option value="0">Off</option>
+          <option value="0.25">90° · Subtle</option>
+          <option value="0.5">180° · Film</option>
+        </select></label
+      >
+      <label class="pair"
+        >Soundtrack<select id="sound">
+          <option value="off">Silent</option>
+          <option value="score">Pulse · Sync to cuts</option>
+          <option value="file">Import audio…</option>
+        </select></label
+      >
+      <input id="song" hidden type="file" accept="audio/*" />
+      <button class="plain" id="songName" hidden>Choose audio</button>
+      <label class="control" id="level" hidden
+        >Volume<input
+          type="range"
+          id="volume"
+          min="0"
+          max="100"
+          value="75"
+        /><output id="vol">75%</output></label
+      >
+      <label class="row" style="margin-top: 14px"
+        ><input type="checkbox" id="batch" />Export pack · 9:16, 16:9, 4:5,
+        1:1</label
+      >
+      <p id="details"></p>
+      <small>Footage loops to fit. Motion blur is applied on export.</small
+      ><button class="dark" id="render">Save MP4</button
+      ><progress hidden id="progress" max="1"></progress>
+    </div>
+  </div>
+</dialog>

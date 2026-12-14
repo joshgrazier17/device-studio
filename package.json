@@ -1,0 +1,13 @@
+{
+  "dependencies": {
+    "esbuild": "^0.27.3",
+    "fflate": "^0.8.2",
+    "mediabunny": "^1.29.0",
+    "three": "^0.182.0"
+  },
+  "private": true,
+  "scripts": {
+    "build": "node build.cjs",
+    "test": "node check-timing.mjs"
+  }
+}

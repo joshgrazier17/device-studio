@@ -1,0 +1,1242 @@
+import { display } from "./corners";
+import { loadHome } from "./face";
+import { macro, macroTarget, interpolate } from "./macro";
+import { Zip, ZipPassThrough } from "fflate";
+import { loadMusic, music, listen, silence, encodeScore } from "./soundtrack";
+import { launch, targetFor } from "./launch";
+import { finishes } from "./finish";
+import { randomMix } from "./mix.mjs";
+import { closeups, demoCanvas } from "./phone";
+import { banks } from "./banks";
+import { studio, wallpaper } from "./model";
+import {
+  Output,
+  Mp4OutputFormat,
+  BufferTarget,
+  CanvasSource,
+} from "mediabunny";
+banks.push(launch, macro);
+const isMacro = () => banks[active] === macro;
+const $ = (id) => document.getElementById(id);
+const view = $("view"),
+  models = { ipad: studio(view) },
+  wall = wallpaper(),
+  seek = $("seek"),
+  duration = $("duration");
+let active = 0,
+  presets = banks[0].shots,
+  edits = structuredClone(presets);
+let device = "ipad",
+  model = models.ipad,
+  mediaSource = null;
+const phoneWall = demoCanvas(wall),
+  wideWall = demoCanvas(wall, true);
+const layouts = {
+  ipad: { ratio: "16", orientation: 0, active: 0 },
+  phone: { ratio: "9", orientation: 1, active: 4 },
+};
+const sessions = {};
+const slot = (i) => (device === "ipad" ? i : "phone" + i);
+const demo = () =>
+  device === "phone"
+    ? $("orientation").selectedIndex === 1
+      ? phoneWall
+      : wideWall
+    : wall;
+function rememberLayout() {
+  layouts[device] = {
+    ...layouts[device],
+    ratio: $("ratio").value,
+    orientation: $("orientation").selectedIndex,
+    active,
+  };
+}
+function switchDevice(id, initial = false) {
+  pause();
+  if (!initial) {
+    capture();
+    rememberLayout();
+    model.release();
+  }
+  device = $("device").value = id;
+  const phone = id === "phone";
+  model = models[id] ??= studio(view, phone, models.ipad.renderer);
+  $("banks").lastElementChild.hidden = $("oledPanel").hidden = !phone;
+  const layout = layouts[id];
+  finishes(id, layout, model, refreshCards);
+  $("ratio").value = layout.ratio;
+  $("orientation").selectedIndex = layout.orientation;
+  model.source(mediaSource || demo());
+  changeBank(layout.active, true);
+  if (!mediaSource) $("thumb").src = demo().toDataURL("image/jpeg", 0.7);
+}
+$("device").onchange = () => switchDevice($("device").value);
+
+let index = 0,
+  end = 0,
+  t = 0,
+  fit = 0,
+  bg = "#ffffff",
+  video,
+  url,
+  playing = false,
+  start = 0,
+  busy = false,
+  cancelled = false;
+const shot = () => edits[index],
+  pose = () => shot()[end + 1],
+  framesFor = (i) => Math.round((30 * +duration.value) / (edits[i][3] ?? 1)),
+  seconds = () => framesFor(index) / 30;
+const speed = $("speed"),
+  sequence = $("sequence");
+function lengthLabel(n) {
+  return Number(n.toFixed(2)) + "s";
+}
+function timing() {
+  speed.value = shot()[3] ?? 1;
+  fill(speed);
+  $("rate").value = Number(speed.value) + "×";
+  $("timing").textContent =
+    lengthLabel(+duration.value) +
+    " at 1× · " +
+    lengthLabel(seconds()) +
+    " for this shot";
+}
+function timeline(all, selected = index) {
+  let total = 0;
+  const cuts = (all ? edits.map((_, i) => i) : [selected]).map((i) => {
+    const frames = framesFor(i);
+    const cut = { i, frames, offset: total };
+    total += frames;
+    return cut;
+  });
+  return { cuts, total };
+}
+for (const i of [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 30])
+  duration.add(new Option(i + "s base", i));
+duration.value = "5";
+function fill(input) {
+  input.style.setProperty(
+    "--p",
+    (100 * (input.value - input.min)) / (input.max - input.min) + "%",
+  );
+}
+function select(id, i) {
+  Array.from($(id).children).forEach((el, j) =>
+    el.classList.toggle("on", i === j),
+  );
+}
+function segment(id, action) {
+  Array.from($(id).children).forEach(
+    (el, i) =>
+      (el.onclick = () => {
+        select(id, i);
+        action(i);
+      }),
+  );
+}
+function slider(parent, title, min, max, unit, initial, change) {
+  const row = document.createElement("label");
+  row.className = "control";
+  row.innerHTML =
+    title +
+    '<input type="range" min="' +
+    min +
+    '" max="' +
+    max +
+    '"><output></output>';
+  $(parent).append(row);
+  const input = row.firstElementChild;
+  function set(v) {
+    input.value = v;
+    fill(input);
+    row.lastChild.value = input.value + unit;
+  }
+  input.oninput = () => {
+    set(input.value);
+    change(+input.value);
+  };
+  set(initial);
+  return { input, set };
+}
+const sliders = [
+  ["Yaw", -360, 360],
+  ["Pitch", -65, 65],
+  ["Roll", -90, 90],
+  ["Zoom", 45, 420],
+  ["X", -80, 80],
+  ["Y", -80, 80],
+].map(([name, min, max], i) =>
+  slider("params", name, min, max, i < 3 ? "°" : "%", pose()[i], (v) => {
+    pose()[i] = v;
+    go(end);
+  }),
+);
+const glare = slider("lights", "Glare", 0, 55, "%", 9, draw),
+  shadow = slider("lights", "Shadow", 0, 60, "%", 14, draw);
+for (const color of [
+  "#ffffff",
+  "#e4e5ea",
+  "#16171b",
+  "#c8dcfa",
+  "#dfd6ff",
+  "#edd9c4",
+]) {
+  const b = document.createElement("button");
+  b.className = "swatch";
+  b.style.background = color;
+  b.ariaLabel = color;
+  b.onclick = () => {
+    $("stage").value = "0";
+    bg = color;
+    select("colors", Array.from($("colors").children).indexOf(b));
+    draw();
+  };
+  $("colors").append(b);
+}
+const picker = document.createElement("input");
+picker.type = "color";
+picker.ariaLabel = "Custom background";
+picker.value = bg;
+picker.oninput = () => {
+  select("colors", -1);
+  $("stage").value = "0";
+  bg = picker.value;
+  draw();
+};
+$("colors").append(picker);
+select("colors", 0);
+const defaults = {
+  pixels: 94,
+  diffusion: 36,
+  point: [0, 0],
+  mode: 0,
+  blur: 0,
+  field: 15,
+  amount: 0,
+  radius: 38,
+  threshold: 72,
+  tone: 0,
+};
+let fx = structuredClone(defaults),
+  aim = false,
+  bypass = false,
+  markerTimer;
+const effects = {};
+for (const [id, label, min, max, group] of [
+  ["pixels", "Intensity", 0, 100, "oled"],
+  ["diffusion", "Diffusion", 0, 100, "oled"],
+  ["blur", "Blur", 0, 100, "dof"],
+  ["field", "In focus", 0, 100, "dof"],
+  ["amount", "Amount", 0, 100, "halation"],
+  ["radius", "Radius", 4, 100, "halation"],
+  ["threshold", "Threshold", 10, 95, "halation"],
+]) {
+  effects[id] = slider(group, label, min, max, "%", fx[id], (v) => {
+    fx[id] = v;
+    enableFX();
+    draw();
+  });
+}
+function enableFX() {
+  bypass = false;
+  $("bypass").textContent = "View original";
+}
+function aiming(on) {
+  aim = on;
+  view.classList.toggle("aim", !!on);
+  $("targetPick").textContent =
+    on === "zoom" ? "Cancel selection" : "Pick zoom target";
+  $("targetHelp").textContent =
+    on === "zoom"
+      ? "Click the screen detail to magnify."
+      : "All six shots · Adjust pixels in Lens effects.";
+
+  on = on === true;
+  $("pick").classList.toggle("active", on);
+  $("pick").textContent = on ? "Cancel focus selection" : "◎  Pick focus point";
+  $("tip").textContent = on
+    ? "Click a point on the device to keep it sharp."
+    : fx.mode
+      ? "Keep a circular area sharp at any angle."
+      : "Tilt the device for a stronger depth effect.";
+}
+function restoreLens(saved) {
+  fx = { ...structuredClone(defaults), ...saved };
+  for (const [id, s] of Object.entries(effects)) s.set(fx[id]);
+  select("tones", fx.tone);
+  select("mode", fx.mode);
+  aiming(false);
+  enableFX();
+}
+segment("tabs", (i) => {
+  $("editor").hidden = !!i;
+  $("lens").hidden = !i;
+  aiming(false);
+  draw();
+});
+segment("mode", (i) => {
+  fx.mode = i;
+  aiming(false);
+  enableFX();
+  draw();
+});
+segment("tones", (i) => {
+  fx.tone = i;
+  if (!fx.amount) effects.amount.set((fx.amount = 45));
+  enableFX();
+  draw();
+});
+$("centre").onclick = () => {
+  fx.picked = false;
+  fx.point = [0, 0];
+  aiming(false);
+  enableFX();
+  draw();
+};
+$("pick").onclick = () => {
+  pause();
+  aiming(!aim);
+};
+$("resetLens").onclick = () => {
+  restoreLens({});
+  draw();
+};
+$("bypass").onclick = () => {
+  bypass = !bypass;
+  $("bypass").textContent = bypass ? "Show effects" : "View original";
+  draw();
+};
+function focusAt(e) {
+  const rect = view.getBoundingClientRect();
+  const point = model.pick(
+    (e.clientX - rect.left) / rect.width,
+    (e.clientY - rect.top) / rect.height,
+  );
+  if (!point) {
+    $(aim === "zoom" ? "targetHelp" : "tip").textContent =
+      "Click inside the device. Try again.";
+    return;
+  }
+  if (aim === "zoom") {
+    if (
+      Math.abs(point[0]) > display[0] / 2 ||
+      Math.abs(point[1]) > display[1] / 2
+    ) {
+      $("targetHelp").textContent = "Click inside the screen.";
+      return;
+    }
+    fx.target = point.slice(0, 2);
+    fx.picked = false;
+    aiming(false);
+    refreshCards();
+    return;
+  }
+  fx.picked = true;
+  fx.point = point;
+  if (!fx.blur) effects.blur.set((fx.blur = 60));
+  const mark = $("marker"),
+    box = view.parentElement.getBoundingClientRect();
+  mark.style.left = e.clientX - box.left + "px";
+  mark.style.top = e.clientY - box.top + "px";
+  mark.hidden = false;
+  clearTimeout(markerTimer);
+  markerTimer = setTimeout(() => (mark.hidden = true), 900);
+  aiming(false);
+  enableFX();
+  draw();
+}
+aiming(false);
+
+const lightMotion = slider("lights", "Sweep", 0, 100, "%", 0, draw),
+  fov = slider("lights", "Lens", 18, 48, "°", 27, draw);
+$("stage").onchange = refreshCards;
+$("targetPick").onclick = () => {
+  pause();
+  aiming(aim === "zoom" ? false : "zoom");
+  draw();
+};
+$("targetReset").onclick = () => {
+  aiming(false);
+  delete fx.target;
+  fx.picked = false;
+  refreshCards();
+};
+function sceneSettings(i, phase, zoom) {
+  return {
+    stage: +$("stage").value,
+    phase,
+    anchor: isMacro()
+      ? macroTarget(
+          zoom,
+          fx.target ??
+            (mediaSource || !$("orientation").selectedIndex
+              ? [0, 0]
+              : [-0.904, 0.196]),
+        )
+      : active === 4
+        ? targetFor(i, device === "phone")
+        : null,
+    lightMotion: +lightMotion.input.value,
+    fov: +fov.input.value,
+  };
+}
+function frame(p) {
+  const f =
+    $("ease").value === "Cruise" ? 0.7 * p + 0.3 * p * p * (3 - 2 * p) : p;
+  return interpolate(shot()[1], shot()[2], f, isMacro());
+}
+function draw() {
+  const picking = aim === "zoom";
+  const params = picking ? [0, 0, 0, 100, 0, 0] : frame(t);
+  model.draw(
+    params,
+    $("orientation").selectedIndex === 1,
+    fit,
+    bg,
+    +glare.input.value,
+    +shadow.input.value,
+    bypass || picking ? null : fx,
+    +$("lighting").value,
+    picking ? {} : sceneSettings(index, t, params[3]),
+  );
+  seek.value = t;
+  fill(seek);
+  $("time").textContent =
+    (t * seconds()).toFixed(1) + " / " + lengthLabel(seconds());
+}
+function size(h, ratio = $("ratio").value) {
+  const a = { 16: 16 / 9, 9: 9 / 16, 1: 1, 4: 4 / 3, 5: 4 / 5 }[ratio];
+  return a < 1
+    ? [h, Math.round(h / a / 2) * 2]
+    : [Math.round((h * a) / 2) * 2, h];
+}
+function resize() {
+  if (busy) return;
+  const [w, h] = size(1080),
+    box = view.parentElement;
+  const s = Math.min(box.clientWidth / w, box.clientHeight / h);
+  model.renderer.setSize(Math.round(w * s * 2), Math.round(h * s * 2), false);
+  view.style.width = w * s + "px";
+  view.style.height = h * s + "px";
+  draw();
+}
+function sync() {
+  timing();
+  sliders.forEach((s, i) => s.set(pose()[i]));
+  select("ends", end);
+  select("shots", index);
+}
+let animationFrame;
+function pause() {
+  cancelAnimationFrame(animationFrame);
+  playing = false;
+  video?.pause();
+  $("play").innerHTML =
+    '<svg viewBox="0 0 24 24"><path fill="white" d="M7 4l12 8-12 8z"/></svg>';
+  $("play").ariaLabel = "Play";
+}
+function go(p) {
+  pause();
+  t = p;
+  if (video) video.currentTime = (t * seconds()) % video.duration;
+  draw();
+}
+function choose(i) {
+  aiming(false);
+  index = i;
+  end = 0;
+  sync();
+  go(0);
+}
+segment("ends", (i) => {
+  end = i;
+  sync();
+  go(i);
+});
+segment("fit", (i) => {
+  fit = i;
+  draw();
+});
+$("reset").onclick = () => {
+  edits[index] = structuredClone(presets[index]);
+  choose(index);
+  refreshCards();
+};
+$("ratio").onchange = () => {
+  resize();
+  refreshCards();
+};
+$("orientation").onchange = () => {
+  if (!mediaSource) {
+    model.source(demo());
+    $("thumb").src = demo().toDataURL("image/jpeg", 0.7);
+  }
+  refreshCards();
+};
+$("lighting").onchange = refreshCards;
+$("ease").onchange = draw;
+function retime() {
+  timing();
+  if (playing) start = performance.now() - t * seconds() * 1000;
+  else go(t);
+  draw();
+}
+speed.oninput = () => {
+  shot()[3] = +speed.value;
+  retime();
+};
+duration.onchange = retime;
+sequence.onchange = () => {
+  if (sequence.checked) {
+    choose(0);
+    $("play").click();
+  }
+};
+seek.oninput = () => go(+seek.value);
+function tick(now) {
+  if (!playing) return;
+  if (now - start >= seconds() * 1000) {
+    const cycle = (timeline(sequence.checked).total * 1000) / 30;
+    const elapsed = now - start;
+    start += Math.floor(elapsed / cycle) * cycle;
+    if (sequence.checked) {
+      while (now - start >= seconds() * 1000) {
+        start += seconds() * 1000;
+        index = (index + 1) % edits.length;
+        end = 0;
+      }
+      sync();
+    } else if (video)
+      video.currentTime = ((now - start) / 1000) % video.duration;
+  }
+  t = Math.max(0, (now - start) / (seconds() * 1000));
+  draw();
+  animationFrame = requestAnimationFrame(tick);
+}
+$("play").onclick = () => {
+  aiming(false);
+  if (playing) return pause();
+  if (t >= 1) go(0);
+  playing = true;
+  start = performance.now() - t * seconds() * 1000;
+  video?.play();
+  $("play").innerHTML =
+    '<svg viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14M16 5v14"/></svg>';
+  $("play").ariaLabel = "Pause";
+  animationFrame = requestAnimationFrame(tick);
+};
+window.onkeydown = (e) => {
+  if (
+    e.code === "Space" &&
+    !$("modal").open &&
+    !["INPUT", "BUTTON", "SELECT"].includes(e.target.tagName)
+  ) {
+    e.preventDefault();
+    $("play").click();
+  }
+};
+let drag;
+view.onpointerdown = (e) => {
+  if (aim) {
+    pause();
+    focusAt(e);
+    return;
+  }
+  view.setPointerCapture(e.pointerId);
+  drag = [e.clientX, e.clientY, ...pose()];
+  go(end);
+};
+view.onlostpointercapture = () => (drag = null);
+function set(i, v) {
+  const s = sliders[i];
+  s.set(Math.round(v));
+  pose()[i] = +s.input.value;
+}
+view.onpointermove = (e) => {
+  if (!drag) return;
+  set(0, drag[2] + (e.clientX - drag[0]) * 0.24);
+  set(1, drag[3] + (e.clientY - drag[1]) * 0.24);
+  draw();
+};
+view.onwheel = (e) => {
+  e.preventDefault();
+  set(
+    3,
+    isMacro()
+      ? pose()[3] * Math.exp(-e.deltaY * 0.002)
+      : pose()[3] - e.deltaY * 0.12,
+  );
+  go(end);
+};
+function use(media, src, name) {
+  pause();
+  aiming(false);
+  if (url) URL.revokeObjectURL(url);
+  video = media.videoWidth ? media : null;
+  url = src;
+  if (video)
+    video.onseeked = () => {
+      if (!busy && !playing) {
+        model.update();
+        draw();
+        if (modal.open) copyMonitor();
+      }
+    };
+  mediaSource = src ? media : null;
+  model.source(media);
+  const c = document.createElement("canvas");
+  c.width = 160;
+  c.height = 120;
+  c.getContext("2d").drawImage(media, 0, 0, 160, 120);
+  $("thumb").src = c.toDataURL();
+  $("filename").textContent = name || "Add image or video";
+  $("clear").hidden = !src;
+  if ($("shots").children.length) refreshCards();
+  if (src && active === 4 && index < 3) choose(5);
+  else go(0);
+}
+async function load(file) {
+  if (!file || busy || modal.open) return;
+  const src = URL.createObjectURL(file);
+  try {
+    if (file.type.startsWith("video/")) {
+      const v = document.createElement("video");
+      v.loop = v.muted = v.playsInline = true;
+      await new Promise((ok, no) => {
+        v.onloadeddata = ok;
+        v.onerror = no;
+        v.src = src;
+      });
+      use(v, src, file.name);
+    } else {
+      const img = new Image();
+      img.src = src;
+      await img.decode();
+      use(img, src, file.name);
+    }
+  } catch {
+    URL.revokeObjectURL(src);
+    alert("Could not read this file. Try PNG, JPG or H.264 MP4.");
+  }
+}
+$("drop").onclick = () => $("file").click();
+$("file").onchange = (e) => {
+  load(e.target.files[0]);
+  e.target.value = "";
+};
+$("clear").onclick = () => use(demo());
+window.addEventListener("paste", (e) => {
+  const f = e.clipboardData?.files[0];
+  if (f && !modal.open) load(f);
+});
+window.ondragover = (e) => {
+  e.preventDefault();
+  document.body.classList.add("over");
+};
+window.ondragleave = () => document.body.classList.remove("over");
+window.ondrop = (e) => {
+  e.preventDefault();
+  window.ondragleave();
+  load(e.dataTransfer.files[0]);
+};
+function save(blob, ext) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download =
+    (device === "phone" ? "iPhone-18-Pro-" : "iPad-") +
+    banks[active].name +
+    (ext !== "png" && scope.value !== "one"
+      ? scope.value === "mix"
+        ? "-Mix-" + mixPlan.total / 30 + "s"
+        : ""
+      : "-" + shot()[0]) +
+    "." +
+    ext;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+$("save").onclick = () => {
+  aiming(false);
+  pause();
+  model.renderer.setSize(...size(2160), false);
+  draw();
+  view.toBlob((blob) => save(blob, "png"));
+  resize();
+};
+const modal = $("modal"),
+  progress = $("progress"),
+  quality = $("quality");
+const scope = $("scope");
+let mixPlan;
+let previewRAF,
+  original,
+  position = 0;
+const planNow = () =>
+  scope.value === "mix"
+    ? mixPlan
+    : timeline(scope.value === "all", original?.index ?? index);
+const mixAudio = (plan) =>
+  music(plan, $("sound").value, +$("volume").value / 100);
+function stopEdit() {
+  cancelAnimationFrame(previewRAF);
+  previewRAF = 0;
+  silence();
+  video?.pause();
+  $("watch").textContent = "▶";
+}
+function showFrame(
+  plan,
+  frame,
+  cut = plan.cuts.find((c) => frame < c.offset + c.frames) ?? plan.cuts.at(-1),
+) {
+  index = cut.i;
+  t = Math.min(
+    1,
+    ((cut.from ?? 0) + frame - cut.offset) / (cut.span ?? cut.frames),
+  );
+  draw();
+}
+function copyMonitor() {
+  const c = $("monitor");
+  if (c.width !== view.width || c.height !== view.height) {
+    c.width = view.width;
+    c.height = view.height;
+  }
+  c.getContext("2d").drawImage(view, 0, 0);
+}
+function previewAt(p, seekVideo = true) {
+  const plan = planNow();
+  if (!plan || busy) return;
+  position = p;
+  const frame = Math.min(plan.total - 0.0001, p * plan.total);
+  const j = plan.cuts.findIndex((c) => frame < c.offset + c.frames);
+  if (seekVideo && video) video.currentTime = (frame / 30) % video.duration;
+  showFrame(plan, frame, plan.cuts[j]);
+  copyMonitor();
+  $("scrub").value = p;
+  fill($("scrub"));
+  $("clock").textContent = (frame / 30).toFixed(1) + "s";
+  $("cutLabel").textContent =
+    j + 1 + " / " + plan.cuts.length + "  ·  " + shot()[0];
+  if ($("strip").dataset.current !== String(j)) {
+    $("strip").dataset.current = String(j);
+    select("strip", j);
+    select("order", j);
+  }
+}
+function editStrip() {
+  stopEdit();
+  const plan = planNow();
+  $("strip").replaceChildren();
+  $("strip").dataset.current = "";
+  $("watch").disabled = $("scrub").disabled = !plan;
+  if (!plan) return;
+  for (const [i, cut] of plan.cuts.entries()) {
+    const btn = document.createElement("button");
+    btn.title = edits[cut.i][0];
+    btn.textContent = plan.cuts.length <= 14 ? i + 1 : "";
+    btn.style.flex = cut.frames + " 1 0";
+    btn.onclick = () => {
+      stopEdit();
+      previewAt((cut.offset + 0.001) / plan.total);
+    };
+    $("strip").append(btn);
+  }
+  previewAt(0);
+}
+$("watch").onclick = () => {
+  if (previewRAF) return stopEdit();
+  if (position >= 0.999) previewAt(0);
+  const plan = planNow();
+  const buffer = mixAudio(plan);
+  const length = plan.total / 30;
+  const since = performance.now() - position * length * 1000;
+  listen(buffer, position * length);
+  video?.play();
+  $("watch").textContent = "Ⅱ";
+  function step(now) {
+    const p = Math.min(1, Math.max(0, (now - since) / (length * 1000)));
+    previewAt(p, false);
+    if (p >= 1) stopEdit();
+    else previewRAF = requestAnimationFrame(step);
+  }
+  previewRAF = requestAnimationFrame(step);
+};
+$("scrub").oninput = () => {
+  stopEdit();
+  previewAt(+$("scrub").value);
+};
+modal.onclose = () => {
+  stopEdit();
+  if (original) {
+    index = original.index;
+    go(original.t);
+    original = null;
+  }
+};
+$("sound").onchange = () => {
+  stopEdit();
+  const file = $("sound").value === "file";
+  $("songName").hidden = !file;
+  $("level").hidden = $("sound").value === "off";
+  if (file && !$("song").files.length) $("song").click();
+};
+$("songName").onclick = () => $("song").click();
+$("song").oncancel = () => {
+  if (!$("song").files.length) {
+    $("sound").value = "off";
+    $("sound").onchange();
+  }
+};
+$("song").onchange = async () => {
+  stopEdit();
+  const file = $("song").files[0];
+  $("watch").disabled = $("render").disabled = true;
+  try {
+    await loadMusic(file);
+    $("songName").textContent = file.name;
+  } catch {
+    $("song").value = "";
+    $("sound").value = "off";
+    $("sound").onchange();
+    alert("Cannot decode that file. Try MP3 or WAV.");
+  } finally {
+    $("watch").disabled = false;
+    details();
+  }
+};
+$("volume").oninput = () => {
+  stopEdit();
+  fill($("volume"));
+  $("vol").value = $("volume").value + "%";
+};
+fill($("volume"));
+$("fps").onchange = details;
+function rows() {
+  $("order").replaceChildren();
+  if (!mixPlan) return;
+  let offset = 0;
+  for (const [j, cut] of mixPlan.cuts.entries()) {
+    cut.offset = offset;
+    offset += cut.frames;
+    const row = document.createElement("div"),
+      sel = document.createElement("select");
+    sel.ariaLabel = "Shot " + (j + 1);
+    edits.forEach(([name], i) => sel.add(new Option(name, i)));
+    sel.value = cut.i;
+    sel.onchange = () => {
+      cut.i = +sel.value;
+      cut.span = Math.max(cut.frames, framesFor(cut.i));
+      cut.from = Math.floor((cut.span - cut.frames) / 2);
+      editStrip();
+      previewAt((cut.offset + 0.01) / mixPlan.total);
+    };
+    const time = document.createElement("span");
+    time.textContent = lengthLabel(cut.frames / 30);
+    row.append(sel, time);
+    for (const d of [-1, 1]) {
+      const b = document.createElement("button");
+      b.textContent = d < 0 ? "↑" : "↓";
+      b.ariaLabel = d < 0 ? "Move earlier" : "Move later";
+      b.disabled = !mixPlan.cuts[j + d];
+      b.onclick = () => {
+        mixPlan.cuts.splice(j, 1);
+        mixPlan.cuts.splice(j + d, 0, cut);
+        rows();
+        editStrip();
+        previewAt((cut.offset + 0.01) / mixPlan.total);
+      };
+      row.append(b);
+    }
+    $("order").append(row);
+  }
+}
+
+function details() {
+  const plan =
+    scope.value === "mix"
+      ? mixPlan
+      : timeline(scope.value === "all", original?.index ?? index);
+  $("render").disabled = !plan;
+  $("render").textContent = $("batch").checked
+    ? "Save ZIP · 4 videos"
+    : "Save MP4";
+  $("details").textContent = plan
+    ? ($("batch").checked
+        ? "4 ratios · " + quality.value + "p"
+        : size(+quality.value).join(" × ")) +
+      " · " +
+      $("fps").value +
+      " fps · " +
+      lengthLabel(plan.total / 30)
+    : "Enter a whole number from 1 to 120 seconds.";
+}
+function shuffle() {
+  const enabled = scope.value === "mix";
+  $("mix").hidden = !enabled;
+  if (enabled) {
+    const seconds = $("mixLength");
+    const previous = mixPlan?.cuts[0].i;
+    mixPlan = seconds.validity.valid
+      ? randomMix(
+          +seconds.value * 30,
+          +$("pace").value * 30,
+          edits.map((_, i) => framesFor(i)),
+          previous,
+        )
+      : null;
+    $("order").replaceChildren();
+    $("count").textContent = mixPlan
+      ? banks[active].name + " · " + mixPlan.cuts.length + " shots"
+      : "";
+    $("shuffle").disabled = !mixPlan;
+    rows();
+    $("order").scrollTop = 0;
+  }
+  details();
+  editStrip();
+}
+scope.onchange =
+  $("mixLength").oninput =
+  $("pace").onchange =
+  $("shuffle").onclick =
+    shuffle;
+$("batch").onchange = quality.onchange = details;
+$("exportBtn").onclick = () => {
+  aiming(false);
+  pause();
+  original = { index, t };
+  if (sequence.checked && scope.value === "one") scope.value = "all";
+  shuffle();
+  modal.showModal();
+};
+$("closeBtn").onclick = () => {
+  if (busy) cancelled = true;
+  else modal.close();
+};
+modal.oncancel = (e) => {
+  if (busy) {
+    e.preventDefault();
+    cancelled = true;
+  }
+};
+$("render").onclick = async () => {
+  stopEdit();
+  const prev = original.t,
+    prevIndex = original.index,
+    plan =
+      scope.value === "mix"
+        ? mixPlan
+        : timeline(scope.value === "all", original?.index ?? index);
+  busy = true;
+  document.querySelector(".export-grid").inert = true;
+  cancelled = false;
+  progress.value = 0;
+  progress.hidden = false;
+  $("mixLength").disabled =
+    $("pace").disabled =
+    $("shuffle").disabled =
+    scope.disabled =
+    quality.disabled =
+    $("render").disabled =
+      true;
+  try {
+    const pack = $("batch").checked;
+    const formats = pack ? ["9", "16", "5", "1"] : [$("ratio").value];
+    const parts = [];
+    const archive = pack
+      ? new Zip((error, bytes) => {
+          if (error) throw error;
+          parts.push(new Blob([bytes]));
+        })
+      : null;
+    const fps = +$("fps").value;
+    const { cuts } = plan,
+      frames = Math.round((plan.total * fps) / 30);
+    const audioWriter = await encodeScore(mixAudio(plan), frames / fps);
+    for (const [number, ratio] of formats.entries()) {
+      const [w, h] = size(+quality.value, ratio);
+      model.renderer.setSize(w, h, false);
+      const out = new Output({
+        format: new Mp4OutputFormat(),
+        target: new BufferTarget(),
+      });
+      const shutter = +$("shutter").value;
+      const output = shutter ? document.createElement("canvas") : view;
+      if (shutter) {
+        output.width = w;
+        output.height = h;
+      }
+      const ctx = shutter ? output.getContext("2d", { alpha: false }) : null;
+      const track = new CanvasSource(output, {
+        codec: "avc",
+        bitrate:
+          (+quality.value === 2160 ? 42000000 : 12000000) *
+          (fps === 60 ? 1.5 : 1),
+      });
+      out.addVideoTrack(track, { frameRate: fps });
+      const addAudio = audioWriter?.(out);
+      await out.start();
+      let cursor = 0;
+      for (let i = 0; i < frames; i++) {
+        if (cancelled) {
+          await out.cancel();
+          return;
+        }
+        const f = (i * 30) / fps;
+        if (addAudio && i % fps === 0) await addAudio(i / fps);
+        if (f >= cuts[cursor].offset + cuts[cursor].frames) cursor++;
+        const cut = cuts[cursor];
+
+        if (video) {
+          const at = (i / fps) % video.duration;
+          if (video.seeking || Math.abs(video.currentTime - at) > 0.0001)
+            await new Promise((resolve, reject) => {
+              const timeout = setTimeout(() => {
+                video.removeEventListener("seeked", done);
+                reject(Error("Timed out while reading screen footage."));
+              }, 12000);
+              function done() {
+                clearTimeout(timeout);
+                resolve();
+              }
+              video.addEventListener("seeked", done, { once: true });
+              video.currentTime = at;
+            });
+          model.update();
+        }
+        if (ctx) {
+          const samples = 6;
+          for (let sample = 0; sample < samples; sample++) {
+            const instant =
+              f + (((sample + 0.5) / samples - 0.5) * shutter * 30) / fps;
+            showFrame(
+              plan,
+              Math.max(cut.offset, Math.min(cut.offset + cut.frames, instant)),
+              cut,
+            );
+            ctx.globalAlpha = 1 / (sample + 1);
+            ctx.drawImage(view, 0, 0);
+          }
+        } else showFrame(plan, f, cut);
+        await track.add(i / fps, 1 / fps);
+        progress.value = (number + (i + 1) / frames) / formats.length;
+        if (i % 10 === 0) {
+          $("render").textContent =
+            "Rendering " +
+            w +
+            " × " +
+            h +
+            " · " +
+            Math.round(progress.value * 100) +
+            "%";
+          copyMonitor();
+        }
+        if (i % 5 === 0) await new Promise((r) => setTimeout(r, 0));
+      }
+      await out.finalize();
+      if (pack) {
+        const entry = new ZipPassThrough(
+          banks[active].name + "-" + w + "x" + h + ".mp4",
+        );
+        archive.add(entry);
+        entry.push(new Uint8Array(out.target.buffer), true);
+      } else save(new Blob([out.target.buffer], { type: "video/mp4" }), "mp4");
+    }
+    if (pack) {
+      archive.end();
+      save(new Blob(parts, { type: "application/zip" }), "zip");
+    }
+  } catch (e) {
+    console.error(e);
+    alert(
+      "Export failed. Open in Chrome with hardware acceleration, or try 720p. " +
+        e.message,
+    );
+  } finally {
+    index = prevIndex;
+    busy = false;
+    document.querySelector(".export-grid").inert = false;
+    $("mixLength").disabled =
+      $("pace").disabled =
+      $("shuffle").disabled =
+      scope.disabled =
+      quality.disabled =
+      $("render").disabled =
+        false;
+    progress.hidden = true;
+    original = null;
+    modal.close();
+    resize();
+    go(prev);
+  }
+};
+function capture() {
+  sessions[slot(active)] = {
+    edits,
+    fx,
+    index,
+    light: glare.input.value,
+    shade: shadow.input.value,
+    bg,
+    lighting: +$("lighting").value,
+    stage: +$("stage").value,
+    sweep: +lightMotion.input.value,
+    fov: +fov.input.value,
+  };
+}
+function refreshCards() {
+  const [w, h] = [320, 180];
+  model.renderer.setSize(w, h, false);
+  $("shots").replaceChildren();
+  edits.forEach(([name, first, last], i) => {
+    const params = interpolate(first, last, 0.22, isMacro());
+    model.draw(
+      params,
+      $("orientation").selectedIndex === 1,
+      fit,
+      bg,
+      +glare.input.value,
+      +shadow.input.value,
+      fx,
+      +$("lighting").value,
+      sceneSettings(i, 0, params[3]),
+    );
+    const btn = document.createElement("button");
+    btn.innerHTML = '<img alt="" src="' + view.toDataURL() + '">' + name;
+    btn.firstElementChild.style.background = bg;
+    btn.title = name + " · " + lengthLabel(framesFor(i) / 30);
+    btn.onclick = () => {
+      choose(i);
+      $("play").click();
+    };
+    $("shots").append(btn);
+  });
+  select("shots", index);
+  resize();
+}
+function changeBank(i, reset = false) {
+  if (!reset) capture();
+  active = i;
+  const bank = banks[i];
+  presets = bank.shots;
+  $("targetTools").hidden = !isMacro();
+  sliders[3].input.max = isMacro() ? 8000 : 420;
+  if (device === "phone" && i !== 4 && !isMacro()) {
+    presets =
+      i === 0
+        ? closeups
+        : bank.shots.map(([name, ...poses]) => [
+            name,
+            ...poses.map(([yaw, pitch, roll, z, x, y]) => [
+              yaw,
+              pitch,
+              Math.round(roll * 0.65),
+              Math.round(z * (z < 110 ? 1.05 : 1)),
+              Math.round(x * 0.74),
+              y,
+            ]),
+          ]);
+  }
+  const state = sessions[slot(i)] || {
+    ...bank,
+    index: device === "phone" && bank === launch ? 5 : 0,
+    edits: structuredClone(presets),
+  };
+  edits = state.edits;
+  if (edits[5][0] === "Still") {
+    if (
+      JSON.stringify(edits[5][1]) === JSON.stringify(edits[5][2]) &&
+      JSON.stringify(edits[5][1]) === JSON.stringify(presets[5][1])
+    )
+      edits[5] = structuredClone(presets[5]);
+    else edits[5][0] = "Slide";
+  }
+  bg = picker.value = state.bg;
+  select(
+    "colors",
+    Array.from($("colors").children).findIndex((b) => b.ariaLabel === bg),
+  );
+  glare.set(state.light);
+  shadow.set(state.shade);
+  $("lighting").value = state.lighting;
+  $("stage").value = state.stage ?? 0;
+  lightMotion.set(state.sweep ?? (i === 4 ? 65 : 0));
+  fov.set(state.fov ?? (i === 4 ? 22 : 27));
+  restoreLens(state.fx);
+  select("banks", i);
+  choose(state.index);
+  refreshCards();
+}
+banks.forEach(({ name, bg, description }, i) => {
+  const b = document.createElement("button");
+  b.innerHTML = '<i style="background:' + bg + '"></i>' + name;
+  b.title = description;
+  b.onclick = () => {
+    changeBank(i);
+    $("play").click();
+  };
+  $("banks").append(b);
+});
+$("resetBank").onclick = () => {
+  delete sessions[slot(active)];
+  changeBank(active, true);
+};
+
+const options = ["duration", "ease", "orientation", "ratio", "quality"];
+const key = "frame.ipad.v1";
+$("remember").title =
+  "Remember camera and studio settings in this browser. Media stays separate.";
+$("remember").onclick = () => {
+  try {
+    capture();
+    rememberLayout();
+    localStorage.setItem(
+      key,
+      JSON.stringify({
+        sessions,
+        layouts,
+        device,
+        active,
+        fit,
+        values: options.map((id) => $(id).value),
+      }),
+    );
+    $("remember").textContent = "Settings saved";
+    setTimeout(() => ($("remember").textContent = "Save setup"), 2000);
+  } catch {
+    alert(
+      "Browser storage is unavailable. Enable local storage to save your settings.",
+    );
+  }
+};
+let firstDevice = "phone";
+try {
+  const saved = JSON.parse(localStorage.getItem(key));
+  if (saved) {
+    firstDevice = saved.device || "ipad";
+    options.forEach((id, i) => ($(id).value = saved.values[i]));
+    if (saved.layouts) Object.assign(layouts, saved.layouts);
+    else
+      layouts.ipad = {
+        orientation: saved.values[2].startsWith("Portrait") ? 1 : 0,
+        ratio: saved.values[3],
+        active: saved.active ?? 3,
+      };
+    if (!$("ease").value) $("ease").value = "Linear";
+    fit = saved.fit;
+    select("fit", fit);
+    if (saved.sessions) {
+      Object.assign(sessions, saved.sessions);
+    } else {
+      sessions[3] = { ...saved, lighting: 0 };
+    }
+  }
+} catch (e) {
+  console.warn(e);
+}
+loadHome(phoneWall).then(() => {
+  switchDevice(firstDevice, true);
+  new ResizeObserver(resize).observe(view.parentElement);
+});
