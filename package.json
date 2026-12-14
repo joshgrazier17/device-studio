@@ -1,13 +1,18 @@
 {
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "esbuild": "^0.27.3",
     "fflate": "^0.8.2",
     "mediabunny": "^1.29.0",
-    "three": "^0.182.0"
+    "playwright-core": "^1.66.0",
+    "three": "^0.182.0",
+    "zod": "^3.25.76"
   },
   "private": true,
   "scripts": {
     "build": "node build.cjs",
-    "test": "node check-timing.mjs"
+    "test": "node check-timing.mjs && node check-compositions.mjs",
+    "test:mcp": "node mcp/test.mjs",
+    "mcp": "node mcp/server.mjs"
   }
 }

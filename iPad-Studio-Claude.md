@@ -59,13 +59,17 @@ Start with a locally generated blue abstract wallpaper, a white 9:41 clock and a
 
 ## Editor layout
 
-Use a compact, light desktop workspace with system typography, a pale grey background, white panels, fine borders and a restrained blue selection colour.
+Use a light workspace with system typography, generous negative space, rounded grey panels, fine dividers and monochrome pill controls. Keep exported frames independent of the editor styling.
 
-- Header — Frame / iPad Studio, Save setup, Save PNG and a prominent Export video button.
-- Main workspace — output aspect ratio and device orientation above the canvas. Fit the whole output frame inside the preview area. Drag to rotate and scroll to zoom the selected keyframe.
-- Below the canvas — play/pause, scrubber, elapsed time, duration and six clickable shot thumbnails rendered from the 3D scene.
-- Right inspector — approximately 308 px wide. Group controls under Screen, Camera and Studio. Include media thumbnail, file name, replace/remove, fit mode, Start/End tabs, labelled sliders with numeric values, easing, Reset shot, background colour, glare and shadow.
-- Make the inspector scroll independently on short screens. Keep controls keyboard accessible. On narrow screens stack the inspector under the preview.
+- Put Frame, device, aspect ratio, orientation, Save setup, Save PNG and Export video in the header.
+- Place preset banks and six numbered, rendered shot thumbnails in the left library. Add a Play all switch.
+- Centre the full canvas and show the bank and shot above it. Drag to rotate and scroll to zoom. Put play, time, scrubber, duration and expand controls below. Escape exits the expanded view.
+- Group the right inspector under Camera, Lighting and Effects. Keep finish swatches visible across tabs. Put screen media, fit, endpoints, angle, speed and motion controls in Camera.
+- Let the side panels scroll independently. On narrow screens move the library below the preview and stack the inspector beneath it. Keep controls keyboard accessible.
+
+## Compositions
+
+Group X posts and Stills above the original motion banks. Preserve the existing bank IDs for saved sessions. Both devices use six shots per bank. X posts starts with a straight-on view with fixed angles and scale. Use a periodic elliptical translation with horizontal and vertical amplitudes of 0.23% and 0.55% of the output at 100% drift. Allow 0–200% drift. Stills locks the framing and lighting across time, leaving video playback independent. Offer full frame, top, bottom, left edge and both upper corners. Share the frame calculation between thumbnails, preview and export.
 
 ## Device and renderer
 
@@ -141,7 +145,7 @@ Offer Current shot or All 6 shots in order in the MP4 dialog. Show total duratio
 
 ## Lens effects — required
 
-Add a Lens effects tab alongside Camera in the inspector. Start with both effects off for a clean image. Include View original / Show effects for comparison and Reset effects. Save all lens settings and the selected focus point with Save setup. Apply the same settings across shots within each bank.
+Add an Effects tab alongside Camera and Lighting in the inspector. Start with both effects off for a clean image. Include View original / Show effects for comparison and Reset effects. Save all lens settings and the selected focus point with Save setup. Apply the same settings across shots within each bank.
 
 ### Depth of field and selective focus
 
@@ -241,3 +245,9 @@ Use a procedural diamond OLED approximation attached to the panel coordinates, w
 ## Rear calibration
 
 Use the [iPhone 18 Pro drawing](https://developer.apple.com/download/files/accessories/dimensional-drawings/iphone-18-pro.pdf) and [13-inch iPad Pro M5 drawing](https://developer.apple.com/download/files/accessories/dimensional-drawings/ipad-pro-13-inch-m5.pdf) for geometry. Read the camera centres in millimetres from the top left in rear portrait view. Keep these coordinates, the platform and cover heights, and the lens and sensor diameters together in rear.js. Use the same positions for the Optics focus target. Render the three iPhone rings and single iPad ring using camera-stack.js. Keep the iPad LiDAR below the camera. The iPad glass rise above the platform, the shoulder transitions, finishes and internal lens reflections are estimates.
+
+## Teasers
+
+Append Glimpse and Hardware after Stills so existing saved bank IDs stay stable. Each contains six tight moves with continuous motion at the cuts, blur enabled and zero halation by default. Track focus at the composition anchor until the user picks another point. Glimpse shares a selectable screen target across shots. Hardware uses physical camera and frame coordinates for each device. Keep the preview, thumbnails and video export on the same path.
+
+Under Lighting, synchronise a hex field with the solid backdrop, preset swatches and native colour picker. Accept RGB or RRGGBB, with or without #. Preserve the last valid colour on invalid input. Save the colour with each bank.

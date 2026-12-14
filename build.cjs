@@ -9,7 +9,9 @@ const js = require("esbuild").buildSync({
 }).outputFiles[0].text;
 fs.writeFileSync(
   "iPad Studio.html",
-  fs.readFileSync("ui.html", "utf8") +
+  fs
+    .readFileSync("ui.html", "utf8")
+    .replace("/* studio.css */", fs.readFileSync("studio.css", "utf8")) +
     "<script>" +
     js.replaceAll(/<\/script/gi, "<\\/script") +
     "</script>",

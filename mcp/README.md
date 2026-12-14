@@ -1,0 +1,69 @@
+# Device Studio MCP
+
+Ask your assistant to use `device_studio` and attach a screenshot or recording, or give its absolute local path.
+
+- “Use Device Studio to put this recording on a silver iPhone. Make a 5-second Straight on loop from X posts, 4:5, with a #F5F5F3 backdrop.”
+- “Make a 12-second random Glimpse teaser with blur at 85, no halation, 1080p and 30 fps.”
+- “Show me the available iPad shots, then make a square PNG using Stills and Top crop.”
+
+Each request starts an isolated offline Chrome page using the built Device Studio.html. Your open editor and saved setup stay separate. Files get unique names in `~/Movies/Device Studio`. Set the server environment variable `DEVICE_STUDIO_OUTPUT` to change that directory. The MCP returns local paths. No server port or API key is required.
+
+## Install on another Mac
+
+Install Node.js 22+ and Google Chrome. From the extracted studio source directory run
+
+```sh
+npm ci
+npm run build
+npm run test:mcp
+codex mcp add device_studio -- "$(command -v node)" "$PWD/mcp/server.mjs"
+```
+
+For Claude Desktop or another stdio client, merge this entry into the client's MCP configuration, substituting both absolute paths.
+
+```json
+{
+  "mcpServers": {
+    "device_studio": {
+      "command": "/opt/homebrew/bin/node",
+      "args": ["/absolute/path/to/studio/mcp/server.mjs"]
+    }
+  }
+}
+```
+
+Restart the client if tools are missing. Keep the studio folder in place. Run `npm run build` after changing the editor source. Remove the Codex registration with `codex mcp remove device_studio`.
+
+## Tools
+
+- `list_presets` lists banks, shot names and finishes for `phone` or `ipad`.
+- `render_image` saves a PNG at a chosen shot position from 0 to 1. The default is halfway.
+- `render_video` saves an MP4. With `scope: one`, seconds is the base duration divided by speed for playback. With `all` it applies to each of six shots. With `mix` it sets the total runtime. Use 720p for quick drafts. Long or 4K jobs may need a longer client timeout. The server waits up to 15 minutes for a download.
+
+The default bank is X posts. Omit media for a demo screen. Use PNG, JPEG, WebP or a Chrome-compatible local MP4, MOV or WebM. Input audio is omitted. Choose score for generated music. Only connect trusted clients as the server can read local media and create files.
+
+## Project styles
+
+Optionally place a device-studio.json at the root of any project or inside a subfolder. For example
+
+```json
+{
+  "device": "phone",
+  "finish": "Silver",
+  "bank": "X posts",
+  "shot": "Straight on",
+  "ratio": "4:5",
+  "background": "#F5F5F3",
+  "halation": 0
+}
+```
+
+The nearest file wins. The server starts at the explicit projectDir, otherwise at the source media folder, otherwise at its working directory. It stops at the Git root. Pass an absolute projectDir when the recording lives outside the project or your client launches elsewhere. Each call reads the settings again and returns the config path when used.
+
+Supported keys include the example fields plus orientation, blur and fit. Explicit request settings override defaults. Changing banks clears the default shot, changing devices clears the default finish, and multi-shot exports ignore the default shot. A project file cannot set input or output paths.
+
+For Claude Code, run this from the studio checkout to register for your user account.
+
+```sh
+claude mcp add --scope user device_studio -- "$(command -v node)" "$PWD/mcp/server.mjs"
+```

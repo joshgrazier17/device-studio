@@ -1,3 +1,12 @@
+import { teasers, glimpses, teaserTarget, teaserShots } from "./teasers";
+import { bindHex } from "./backdrop";
+import {
+  social,
+  stills,
+  lightingPhase,
+  compositionAnchor,
+  compositionFrame,
+} from "./compositions.mjs";
 import { display } from "./corners";
 import { loadHome } from "./face";
 import { macro, macroTarget, interpolate } from "./macro";
@@ -15,7 +24,10 @@ import {
   BufferTarget,
   CanvasSource,
 } from "mediabunny";
-banks.push(launch, macro);
+banks.push(launch, macro, social, stills, ...teasers);
+const isTeaser = () => banks[active].teaser;
+const composed = () => banks[active] === social || banks[active] === stills;
+const bankButtons = [];
 const isMacro = () => banks[active] === macro;
 const $ = (id) => document.getElementById(id);
 const view = $("view"),
@@ -61,7 +73,7 @@ function switchDevice(id, initial = false) {
   device = $("device").value = id;
   const phone = id === "phone";
   model = models[id] ??= studio(view, phone, models.ipad.renderer);
-  $("banks").lastElementChild.hidden = $("oledPanel").hidden = !phone;
+  bankButtons[banks.indexOf(macro)].hidden = $("oledPanel").hidden = !phone;
   const layout = layouts[id];
   finishes(id, layout, model, refreshCards);
   $("ratio").value = layout.ratio;
@@ -93,6 +105,7 @@ function lengthLabel(n) {
   return Number(n.toFixed(2)) + "s";
 }
 function timing() {
+  drift.set(shot()[4] ?? 100);
   speed.value = shot()[3] ?? 1;
   fill(speed);
   $("rate").value = Number(speed.value) + "×";
@@ -113,7 +126,7 @@ function timeline(all, selected = index) {
   return { cuts, total };
 }
 for (const i of [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 30])
-  duration.add(new Option(i + "s base", i));
+  duration.add(new Option(i + "s", i));
 duration.value = "5";
 function fill(input) {
   input.style.setProperty(
@@ -122,9 +135,10 @@ function fill(input) {
   );
 }
 function select(id, i) {
-  Array.from($(id).children).forEach((el, j) =>
-    el.classList.toggle("on", i === j),
-  );
+  Array.from($(id).children).forEach((el, j) => {
+    el.classList.toggle("on", i === j);
+    if (el.tagName === "BUTTON") el.setAttribute("aria-pressed", i === j);
+  });
 }
 function segment(id, action) {
   Array.from($(id).children).forEach(
@@ -147,6 +161,7 @@ function slider(parent, title, min, max, unit, initial, change) {
     '"><output></output>';
   $(parent).append(row);
   const input = row.firstElementChild;
+  input.ariaLabel = title;
   function set(v) {
     input.value = v;
     fill(input);
@@ -169,9 +184,13 @@ const sliders = [
 ].map(([name, min, max], i) =>
   slider("params", name, min, max, i < 3 ? "°" : "%", pose()[i], (v) => {
     pose()[i] = v;
-    go(end);
+    go(composed() ? t : end);
   }),
 );
+const drift = slider("drift", "Drift", 0, 200, "%", 100, (v) => {
+  shot()[4] = v;
+  draw();
+});
 const glare = slider("lights", "Glare", 0, 55, "%", 9, draw),
   shadow = slider("lights", "Shadow", 0, 60, "%", 14, draw);
 for (const color of [
@@ -186,26 +205,29 @@ for (const color of [
   b.className = "swatch";
   b.style.background = color;
   b.ariaLabel = color;
-  b.onclick = () => {
-    $("stage").value = "0";
-    bg = color;
-    select("colors", Array.from($("colors").children).indexOf(b));
-    draw();
-  };
+  b.onclick = () => applyBackdrop(color);
   $("colors").append(b);
 }
 const picker = document.createElement("input");
 picker.type = "color";
 picker.ariaLabel = "Custom background";
-picker.value = bg;
-picker.oninput = () => {
-  select("colors", -1);
-  $("stage").value = "0";
-  bg = picker.value;
-  draw();
-};
+picker.oninput = () => applyBackdrop(picker.value);
 $("colors").append(picker);
-select("colors", 0);
+const syncHex = bindHex($("backdropHex"), applyBackdrop);
+function syncBackdrop(color) {
+  bg = picker.value = color;
+  syncHex(color);
+  select(
+    "colors",
+    Array.from($("colors").children).findIndex((b) => b.ariaLabel === bg),
+  );
+}
+function applyBackdrop(color) {
+  const changed = color !== bg || $("stage").value !== "0";
+  $("stage").value = "0";
+  syncBackdrop(color);
+  if (changed) refreshCards();
+}
 const defaults = {
   pixels: 94,
   diffusion: 36,
@@ -250,7 +272,9 @@ function aiming(on) {
   $("targetHelp").textContent =
     on === "zoom"
       ? "Click the screen detail to magnify."
-      : "All six shots · Adjust pixels in Lens effects.";
+      : banks[active] === glimpses
+        ? "All six shots · Adjust blur in Effects."
+        : "All six shots · Adjust pixels in Effects.";
 
   on = on === true;
   $("pick").classList.toggle("active", on);
@@ -270,8 +294,10 @@ function restoreLens(saved) {
   enableFX();
 }
 segment("tabs", (i) => {
-  $("editor").hidden = !!i;
-  $("lens").hidden = !i;
+  ["editor", "lightingPanel", "lens"].forEach(
+    (panel, n) => ($(panel).hidden = n !== i),
+  );
+  document.querySelector("aside").scrollTop = 0;
   aiming(false);
   draw();
 });
@@ -320,8 +346,8 @@ function focusAt(e) {
   }
   if (aim === "zoom") {
     if (
-      Math.abs(point[0]) > display[0] / 2 ||
-      Math.abs(point[1]) > display[1] / 2
+      Math.abs(point[0]) > (device === "phone" ? display[0] : 2.636) / 2 ||
+      Math.abs(point[1]) > (device === "phone" ? display[1] : 1.977) / 2
     ) {
       $("targetHelp").textContent = "Click inside the screen.";
       return;
@@ -365,23 +391,41 @@ $("targetReset").onclick = () => {
 function sceneSettings(i, phase, zoom) {
   return {
     stage: +$("stage").value,
-    phase,
-    anchor: isMacro()
-      ? macroTarget(
-          zoom,
-          fx.target ??
-            (mediaSource || !$("orientation").selectedIndex
-              ? [0, 0]
-              : [-0.904, 0.196]),
+    phase: lightingPhase(banks[active], edits[i], phase),
+    trackFocus: isTeaser(),
+    anchor: isTeaser()
+      ? teaserTarget(
+          banks[active],
+          i,
+          device === "phone",
+          $("orientation").selectedIndex === 1,
+          fx.target,
+          !mediaSource,
         )
-      : active === 4
-        ? targetFor(i, device === "phone")
-        : null,
+      : composed()
+        ? compositionAnchor(
+            banks[active],
+            i,
+            $("orientation").selectedIndex === 1,
+            device === "phone",
+          )
+        : isMacro()
+          ? macroTarget(
+              zoom,
+              fx.target ??
+                (mediaSource || !$("orientation").selectedIndex
+                  ? [0, 0]
+                  : [-0.904, 0.196]),
+            )
+          : active === 4
+            ? targetFor(i, device === "phone")
+            : null,
     lightMotion: +lightMotion.input.value,
     fov: +fov.input.value,
   };
 }
 function frame(p) {
+  if (composed()) return compositionFrame(banks[active], shot(), index, p);
   const f =
     $("ease").value === "Cruise" ? 0.7 * p + 0.3 * p * p * (3 - 2 * p) : p;
   return interpolate(shot()[1], shot()[2], f, isMacro());
@@ -422,12 +466,22 @@ function resize() {
   draw();
 }
 function sync() {
+  $("bankTitle").textContent = banks[active].name;
+  $("shotTitle").textContent = shot()[0];
   timing();
   sliders.forEach((s, i) => s.set(pose()[i]));
   select("ends", end);
   select("shots", index);
+  const current = $("shots").children[index];
+  if (playing && current && window.innerWidth > 930)
+    current.scrollIntoView({ block: "nearest" });
 }
 let animationFrame;
+function playMedia() {
+  video?.play().catch((error) => {
+    if (error.name !== "AbortError") throw error;
+  });
+}
 function pause() {
   cancelAnimationFrame(animationFrame);
   playing = false;
@@ -520,13 +574,27 @@ $("play").onclick = () => {
   if (t >= 1) go(0);
   playing = true;
   start = performance.now() - t * seconds() * 1000;
-  video?.play();
+  playMedia();
   $("play").innerHTML =
-    '<svg viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14M16 5v14"/></svg>';
+    '<svg viewBox="0 0 24 24"><path stroke="white" stroke-width="4" d="M8 5v14M16 5v14"/></svg>';
   $("play").ariaLabel = "Pause";
   animationFrame = requestAnimationFrame(tick);
 };
+$("expand").onclick = () => {
+  const expanded = document.body.classList.toggle("expanded");
+  $("expand").setAttribute("aria-pressed", expanded);
+  $("expand").ariaLabel = $("expand").title = expanded
+    ? "Exit expanded preview"
+    : "Expand preview";
+  resize();
+};
 window.onkeydown = (e) => {
+  if (
+    e.key === "Escape" &&
+    !$("modal").open &&
+    document.body.classList.contains("expanded")
+  )
+    $("expand").click();
   if (
     e.code === "Space" &&
     !$("modal").open &&
@@ -545,7 +613,7 @@ view.onpointerdown = (e) => {
   }
   view.setPointerCapture(e.pointerId);
   drag = [e.clientX, e.clientY, ...pose()];
-  go(end);
+  go(composed() ? t : end);
 };
 view.onlostpointercapture = () => (drag = null);
 function set(i, v) {
@@ -567,7 +635,7 @@ view.onwheel = (e) => {
       ? pose()[3] * Math.exp(-e.deltaY * 0.002)
       : pose()[3] - e.deltaY * 0.12,
   );
-  go(end);
+  go(composed() ? t : end);
 };
 function use(media, src, name) {
   pause();
@@ -656,9 +724,17 @@ function save(blob, ext) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
-$("save").onclick = () => {
+$("save").onclick = async () => {
   aiming(false);
   pause();
+  if (video?.seeking) {
+    const source = video;
+    await new Promise((resolve) =>
+      source.addEventListener("seeked", resolve, { once: true }),
+    );
+    if (source !== video || busy) return;
+    model.update();
+  }
   model.renderer.setSize(...size(2160), false);
   draw();
   view.toBlob((blob) => save(blob, "png"));
@@ -753,7 +829,7 @@ $("watch").onclick = () => {
   const length = plan.total / 30;
   const since = performance.now() - position * length * 1000;
   listen(buffer, position * length);
-  video?.play();
+  playMedia();
   $("watch").textContent = "Ⅱ";
   function step(now) {
     const p = Math.min(1, Math.max(0, (now - since) / (length * 1000)));
@@ -1087,11 +1163,13 @@ function capture() {
   };
 }
 function refreshCards() {
-  const [w, h] = [320, 180];
+  const [w, h] = composed() || isTeaser() ? size(180) : [320, 180];
   model.renderer.setSize(w, h, false);
   $("shots").replaceChildren();
   edits.forEach(([name, first, last], i) => {
-    const params = interpolate(first, last, 0.22, isMacro());
+    const params = composed()
+      ? compositionFrame(banks[active], edits[i], i, 0.22)
+      : interpolate(first, last, 0.22, isMacro());
     model.draw(
       params,
       $("orientation").selectedIndex === 1,
@@ -1101,15 +1179,17 @@ function refreshCards() {
       +shadow.input.value,
       fx,
       +$("lighting").value,
-      sceneSettings(i, 0, params[3]),
+      sceneSettings(i, 0.22, params[3]),
     );
     const btn = document.createElement("button");
     btn.innerHTML = '<img alt="" src="' + view.toDataURL() + '">' + name;
     btn.firstElementChild.style.background = bg;
+    btn.dataset.number = String(i + 1).padStart(2, "0");
     btn.title = name + " · " + lengthLabel(framesFor(i) / 30);
     btn.onclick = () => {
       choose(i);
-      $("play").click();
+      if (banks[active] !== stills || video || sequence.checked)
+        $("play").click();
     };
     $("shots").append(btn);
   });
@@ -1120,10 +1200,34 @@ function changeBank(i, reset = false) {
   if (!reset) capture();
   active = i;
   const bank = banks[i];
-  presets = bank.shots;
-  $("targetTools").hidden = !isMacro();
-  sliders[3].input.max = isMacro() ? 8000 : 420;
-  if (device === "phone" && i !== 4 && !isMacro()) {
+  presets = isTeaser() ? teaserShots(bank, device === "phone") : bank.shots;
+  $("targetTools").hidden = !isMacro() && bank !== glimpses;
+  sliders[3].input.max = isMacro() ? 8000 : isTeaser() ? 3000 : 420;
+  $("ends").hidden = $("ease").parentElement.hidden = composed();
+  $("drift").hidden = bank !== social;
+  lightMotion.input.parentElement.hidden = bank === stills;
+  $("timing").hidden = speed.parentElement.hidden = bank === stills;
+  $("cameraTitle").textContent = composed() ? "Framing" : "Camera motion";
+  $("shotsTitle").textContent = isTeaser()
+    ? "Teaser shots"
+    : bank === social
+      ? "Subtle loops"
+      : bank === stills
+        ? "Static shots"
+        : "Shots";
+  $("shots").classList.toggle("composed", composed());
+  $("compositionHint").hidden = !composed();
+  $("compositionHint").textContent =
+    bank === stills
+      ? "Fixed camera · Screen videos still play."
+      : "One gentle loop per shot.";
+  if (
+    device === "phone" &&
+    i !== 4 &&
+    !isMacro() &&
+    !composed() &&
+    !isTeaser()
+  ) {
     presets =
       i === 0
         ? closeups
@@ -1153,21 +1257,23 @@ function changeBank(i, reset = false) {
       edits[5] = structuredClone(presets[5]);
     else edits[5][0] = "Slide";
   }
-  bg = picker.value = state.bg;
-  select(
-    "colors",
-    Array.from($("colors").children).findIndex((b) => b.ariaLabel === bg),
-  );
+  syncBackdrop(state.bg);
   glare.set(state.light);
   shadow.set(state.shade);
   $("lighting").value = state.lighting;
   $("stage").value = state.stage ?? 0;
   lightMotion.set(state.sweep ?? (i === 4 ? 65 : 0));
   fov.set(state.fov ?? (i === 4 ? 22 : 27));
-  restoreLens(state.fx);
-  select("banks", i);
+  restoreLens(
+    isTeaser() && device === "ipad" ? { mode: 1, ...state.fx } : state.fx,
+  );
+  bankButtons.forEach((button, n) => {
+    button.classList.toggle("on", n === i);
+    button.setAttribute("aria-pressed", n === i);
+  });
   choose(state.index);
   refreshCards();
+  document.querySelector(".library").scrollTop = 0;
 }
 banks.forEach(({ name, bg, description }, i) => {
   const b = document.createElement("button");
@@ -1175,9 +1281,18 @@ banks.forEach(({ name, bg, description }, i) => {
   b.title = description;
   b.onclick = () => {
     changeBank(i);
-    $("play").click();
+    if (banks[active] !== stills || video || sequence.checked)
+      $("play").click();
   };
-  $("banks").append(b);
+  bankButtons.push(b);
+  if (banks[i] === social || banks[i] === stills) {
+    b.innerHTML =
+      (banks[i] === social
+        ? '<svg viewBox="0 0 24 24"><path d="M3 12q4-13 9 0t9 0"/></svg>'
+        : '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 16 5-5 5 5 3-3 4 4"/></svg>') +
+      name;
+    $("compositions").append(b);
+  } else $(banks[i].teaser ? "teaserBanks" : "motionBanks").append(b);
 });
 $("resetBank").onclick = () => {
   delete sessions[slot(active)];

@@ -372,7 +372,14 @@ export function studio(canvas, phone = false, sharedRenderer) {
       shade,
       fx,
       style = 0,
-      { stage = 0, phase = 0, anchor = null, lightMotion = 0, fov = 27 } = {},
+      {
+        stage = 0,
+        phase = 0,
+        anchor = null,
+        trackFocus = false,
+        lightMotion = 0,
+        fov = 27,
+      } = {},
     ) {
       lighting.value = style;
       const aspect = canvas.width / canvas.height;
@@ -404,7 +411,8 @@ export function studio(canvas, phone = false, sharedRenderer) {
           .applyQuaternion(body.quaternion)
           .applyQuaternion(rig.quaternion);
         rig.position.sub(axis);
-        if (fx && !fx.picked && !fx.mode) fx = { ...fx, point: anchor };
+        if (fx && !fx.picked && (!fx.mode || trackFocus))
+          fx = { ...fx, point: anchor };
       }
       shadow.position.set(
         rig.position.x,

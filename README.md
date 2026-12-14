@@ -2,6 +2,12 @@
 
 Open Device Studio.html in desktop Chrome. Everything runs locally. No account, server or network is needed for editing or exporting.
 
+## Make a post
+
+Choose X posts → Straight on for a subtle repeating float. Drift changes the distance travelled. Pan speed and duration set the loop time. Choose 1:1 for square output or keep the current ratio. The camera loops independently of the uploaded video.
+
+Stills holds the camera and lighting fixed. Choose a crop and save a PNG or export a video to keep the screen recording moving.
+
 ## Make a launch film
 
 1. Pick a device and add a screenshot or video by dropping, pasting or browsing. The Launch bank shows the front when you import media so you can check the crop.
@@ -17,3 +23,13 @@ Save setup stores device and bank settings locally. Keep your original files. Im
 ## Build
 
 Install Node.js, then run npm ci and npm run build. The build produces Device Studio.html plus an identical iPad Studio.html for older links. Run npm test for the cut timing checks.
+
+## Teasers and backdrops
+
+Glimpse moves across small areas of the screen. Use Pick zoom target to centre the six shots on one detail. Hardware uses the camera glass, rim, display corner, buttons, flash and camera shoulder. Both banks start with blur enabled and halation at zero. Set the duration to 1s and export all six shots for a quick teaser.
+
+In Lighting, enter a six-digit hex colour with or without #. Three-digit shorthand applies on Enter or when leaving the field. A valid entry selects Solid colour and is stored with the current bank by Save setup.
+
+## Chat control
+
+[Device Studio MCP](mcp/README.md) renders local PNGs and MP4s from chat in Codex or Claude Desktop.
