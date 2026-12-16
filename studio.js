@@ -645,7 +645,9 @@ function mediaReady(event) {
     if (modal.open) copyMonitor();
   }
 }
-function use(media, src, name) {
+function use(media, src, name, file) {
+  $("trimVideo").hidden = !file;
+  $("trimVideo").onclick = file ? () => clips.add([file], index) : null;
   pause();
   aiming(false);
   if (url) URL.revokeObjectURL(url);
@@ -682,7 +684,7 @@ async function load(file) {
         v.onerror = no;
         v.src = src;
       });
-      use(v, src, file.name);
+      use(v, src, file.name, file);
     } else {
       const img = new Image();
       img.src = src;
@@ -763,7 +765,7 @@ const clips = clipEditor({
   refresh: () => {
     if (!clips.plan()) switchSource();
     details();
-    editStrip();
+    editStrip(false);
   },
   focus: previewAt,
   loaded: () => {
@@ -785,7 +787,7 @@ function switchSource(clip) {
 function sourceTime(cut, frame) {
   return cut.clip
     ? Math.min(
-        video.duration - 0.0001,
+        Math.max(0, cut.clip.start + cut.clip.seconds - 0.0001),
         cut.clip.start + (frame - cut.offset) / 30,
       )
     : (frame / 30) % video.duration;
@@ -850,7 +852,7 @@ function previewAt(p, seekVideo = true) {
     select("clipRows", j);
   }
 }
-function editStrip() {
+function editStrip(rewind = true) {
   stopEdit();
   const plan = planNow();
   $("strip").replaceChildren();
@@ -876,7 +878,7 @@ function editStrip() {
     };
     $("strip").append(btn);
   }
-  previewAt(0);
+  if (rewind) previewAt(0);
 }
 $("watch").onclick = () => {
   if (previewRAF) return stopEdit();

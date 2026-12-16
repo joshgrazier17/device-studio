@@ -42,4 +42,6 @@ The /open link carries a random 32-byte base64url key after the #. Keep the full
 
 To switch to named team members, protect the production hostname with Cloudflare Access. Configure the Worker secrets ACCESS_ISSUER (https://TEAM.cloudflareaccess.com without a trailing slash) and ACCESS_AUD (the Access application audience tag). Configuring either Access setting disables share links. Preview URLs are disabled.
 
-The web editor and Download local MCP kit link are released together. Reload the editor for updates. Installed MCP copies require replacing the downloaded files. Local recordings and exports stay outside the deployment directory.
+The web editor and Download local MCP kit link are released together. Reload the editor for updates. Install the auto-updating kit once using Start here.md. Existing users can keep their configured path. The team launcher checks the private release manifest on startup and verifies the ZIP digest before staging the server and renderer in .releases. Dependency changes run npm ci with install scripts disabled. Slow updates apply on the next start. The source checkout runs directly without checking for team updates.
+
+Keep the ZIP and SHARE_HASH private. The kit contains a download credential derived from SHARE_HASH. Rotating the link or enabling Cloudflare Access disables those update credentials. After rotation, reinstall from the new link. Changes to the launcher itself require a new kit. Local recordings and exports stay outside the deployment directory.

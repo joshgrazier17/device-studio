@@ -1,3 +1,4 @@
+import { trimControls } from "./trim";
 export function clipEditor({ shots, initialShot, refresh, focus, loaded }) {
   const list = document.getElementById("clipRows");
   const input = document.getElementById("clipFiles");
@@ -15,10 +16,15 @@ export function clipEditor({ shots, initialShot, refresh, focus, loaded }) {
   }
   function change(j) {
     render();
+    previewClip(j);
+    list.children[j]?.scrollIntoView({ block: "nearest" });
+  }
+  function previewClip(j, atEnd = false) {
     refresh();
     const current = plan();
-    if (current && current.cuts[j])
-      focus(current.cuts[j].offset / current.total);
+    const cut = current?.cuts[j];
+    if (cut)
+      focus((cut.offset + (atEnd ? cut.frames - 1 : 0) + 1e-7) / current.total);
   }
   function release(clip) {
     clip.media.pause();
@@ -70,34 +76,20 @@ export function clipEditor({ shots, initialShot, refresh, focus, loaded }) {
         change(j);
       };
       row.append(select);
-      for (const [key, label, max] of [
-        ["start", "Start", Math.max(0, clip.media.duration - 0.1)],
-        ["seconds", "Length", clip.media.duration - clip.start],
-      ]) {
-        const field = document.createElement("label");
-        field.textContent = label + " (s)";
-        const box = document.createElement("input");
-        box.type = "number";
-        box.min = key === "start" ? 0 : Math.min(0.1, max);
-        box.max = max;
-        box.step = "any";
-        box.value = +clip[key].toFixed(3);
-        box.onchange = () => {
-          clip[key] = Math.min(max, Math.max(+box.min, box.valueAsNumber || 0));
-          clip.seconds = Math.min(
-            clip.seconds,
-            clip.media.duration - clip.start,
-          );
-          change(j);
-        };
-        field.append(box);
-        row.append(field);
-      }
+      trimControls(row, clip, j + 1, (atEnd) => previewClip(j, atEnd));
       list.append(row);
     });
   }
-  async function add(files) {
+  async function add(files, shot) {
     if (loading || !files.length) return;
+    if (shot !== undefined) {
+      const j = clips.findIndex((c) => c.file === files[0]);
+      if (j >= 0) {
+        loaded();
+        change(j);
+        return;
+      }
+    }
     loading = true;
     const added = [];
     const button = document.getElementById("addClips");
@@ -115,9 +107,10 @@ export function clipEditor({ shots, initialShot, refresh, focus, loaded }) {
         const media = document.createElement("video");
         media.muted = media.playsInline = true;
         const clip = {
+          file,
           name: file.name,
           media,
-          i: initialShot(clips.length + added.length),
+          i: shot ?? initialShot(clips.length + added.length),
           start: 0,
         };
         added.push(clip);
@@ -128,7 +121,8 @@ export function clipEditor({ shots, initialShot, refresh, focus, loaded }) {
         });
         if (!Number.isFinite(media.duration) || media.duration <= 0)
           throw Error("Invalid video duration.");
-        clip.seconds = Math.min(3, media.duration);
+        clip.seconds =
+          shot === undefined ? Math.min(3, media.duration) : media.duration;
       }
     } catch (e) {
       added.forEach(release);
@@ -148,6 +142,7 @@ export function clipEditor({ shots, initialShot, refresh, focus, loaded }) {
     clips.push(...added);
     render();
     loaded();
+    if (shot !== undefined) change(clips.length - 1);
   }
   input.onchange = () => {
     add([...input.files]);

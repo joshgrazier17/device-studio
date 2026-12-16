@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { kit, manifest, updateToken } from "./channel.mjs";
 import {
   readFileSync as read,
   writeFileSync as write,
@@ -13,7 +15,7 @@ if (!site.includes(link)) throw Error("Missing kit link");
 const pkg = JSON.parse(read("package.json"));
 const lock = JSON.parse(read("package-lock.json"));
 const dependencies = Object.fromEntries(
-  ["@modelcontextprotocol/sdk", "playwright-core", "zod"].map((k) => [
+  ["fflate", "@modelcontextprotocol/sdk", "playwright-core", "zod"].map((k) => [
     k,
     pkg.dependencies[k],
   ]),
@@ -28,13 +30,28 @@ const files = {
   ),
   "package-lock.json": Buffer.from(JSON.stringify(lock)),
 };
-for (const name of ["server", "render", "project"]) {
+for (const name of ["render", "project"]) {
   const path = "mcp/" + name + ".mjs";
   files[path] = read(path);
 }
+files["mcp/runtime.mjs"] = read("mcp/server.mjs");
+const sha = (data) => createHash("sha256").update(data).digest("hex");
+const version = sha(Object.values(files).map(sha).join(""));
+const token = await updateToken(
+  JSON.parse(read("wrangler.jsonc")).vars.SHARE_HASH,
+);
+files["mcp/channel.json"] = Buffer.from(JSON.stringify({ version, token }));
+for (const name of ["server", "update", "channel"])
+  files["mcp/" + name + ".mjs"] = read("hosting/" + name + ".mjs");
+
 mkdirSync("dist", { recursive: true });
-const kit = "Device-Studio-Team.zip";
-if (readdirSync("dist").some((name) => !["index.html", kit].includes(name)))
+if (
+  readdirSync("dist").some(
+    (name) => !["index.html", kit, manifest].includes(name),
+  )
+)
   throw Error("Unexpected file in deployment directory");
+const archive = zipSync({ "Device Studio": files });
 write("dist/index.html", site);
-write("dist/" + kit, zipSync({ "Device Studio": files }));
+write("dist/" + kit, archive);
+write("dist/" + manifest, JSON.stringify({ version, sha256: sha(archive) }));

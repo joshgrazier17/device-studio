@@ -2,24 +2,13 @@
   name="viewport"
   content="width=device-width,initial-scale=1"
 /><title>Frame · Device Studio</title>
+<link rel="icon" type="image/svg+xml" sizes="any" href="frame.svg" />
 <style>
   /* studio.css */
 </style>
 <header>
   <div class="brand">
-    <svg viewBox="0 0 32 32" aria-hidden="true">
-      <rect
-        x="3"
-        y="3"
-        width="26"
-        height="26"
-        rx="8"
-        stroke-width="3.6"
-        stroke-dasharray=".1 5"
-        pathLength="102"
-      />
-      <path d="M13 11.5 21 16l-8 4.5Z" fill="currentColor" stroke="none" /></svg
-    >Frame
+    <img src="frame.svg" alt="" width="26" height="26" />Frame
   </div>
   <div class="formats">
     <select id="device" aria-label="Device">
@@ -143,6 +132,7 @@
       <section>
         <div class="pair">
           <h3>Screen</h3>
+          <button id="trimVideo" class="plain" hidden>Trim</button>
           <button id="clear" class="plain" hidden>Remove</button>
         </div>
         <input

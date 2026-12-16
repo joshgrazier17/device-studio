@@ -32,6 +32,10 @@ Restart the client. Try “Use Device Studio to list iPad presets, then create a
 
 The renderer reads local media and saves to ~/Movies/Device Studio. Only connect trusted clients. The MCP runs locally. Anything you attach directly to a chat is subject to that chat provider's data handling.
 
-## Updating
+## Automatic MCP updates
 
-Replace the files in the same folder with the next release, repeat the npm ci command and restart your chat client.
+Already using the original kit? Quit your chat app, replace the kit in the same location and run the npm ci command above once. Keep your existing chat settings.
+
+Each time the MCP starts, it checks Device Studio for a new server and renderer. Restart your chat app to pick up changes. A slow update can finish in the background and take effect at the following restart. Offline or failed checks keep using the local version. Your media stays on your Mac during updates.
+
+Keep the folder private. It contains access to future releases. If the private link is replaced, install the kit from the new link to resume updates. The standalone HTML file stays as downloaded. Open the shared web editor for the latest browser version.

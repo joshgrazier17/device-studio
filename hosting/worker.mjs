@@ -1,3 +1,4 @@
+import { kit, manifest, updateToken } from "./channel.mjs";
 import { matches, openLink, sessionKey } from "./share.mjs";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 
@@ -38,8 +39,16 @@ async function serve(request, env) {
     } catch {
       return denied();
     }
-  } else if (!(await matches(sessionKey(request), env.SHARE_HASH)))
-    return denied();
+  } else if (!(await matches(sessionKey(request), env.SHARE_HASH))) {
+    const path = new URL(request.url).pathname;
+    if (
+      !["/" + kit, "/" + manifest].includes(path) ||
+      !env.SHARE_HASH ||
+      request.headers.get("Authorization") !==
+        "Bearer " + (await updateToken(env.SHARE_HASH))
+    )
+      return denied();
+  }
   if (!["GET", "HEAD"].includes(request.method))
     return new Response(null, { status: 405 });
   return env.ASSETS.fetch(request);
