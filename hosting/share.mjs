@@ -43,7 +43,14 @@ export async function openLink(request, digest) {
   return new Response(
     `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Device Studio</title>
-<style>body{display:grid;place-items:center;height:100dvh;margin:0;background:#fafaf9;font:15px system-ui;color:#1a1a19}main{text-align:center}h1{font-size:20px;letter-spacing:-.7px}p{color:#646461}</style>
+<meta name="color-scheme" content="light dark">
+<script>
+try {
+  const saved = localStorage.getItem("frame.appearance");
+  if (saved === "light" || saved === "dark") document.documentElement.style.colorScheme = saved;
+} catch {}
+</script>
+<style>body{display:grid;place-items:center;height:100dvh;margin:0;background:light-dark(#fafaf9,#131415);font:15px system-ui;color:light-dark(#1a1a19,#f2f2f1)}main{text-align:center}h1{font-size:20px;letter-spacing:-.7px}p{color:light-dark(#696965,#aaabad)}</style>
 <main><h1>Device Studio</h1><p>Opening your studio…</p></main>
 <script type="module">
 const key=location.hash.slice(1);

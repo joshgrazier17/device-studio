@@ -1,6 +1,6 @@
 # Device Studio for Mac
 
-Move the extracted Device Studio folder somewhere permanent. Open Device Studio.html in Google Chrome. No account is needed. For multiple recordings select Export video → Include → Clip timeline.
+Move the extracted Device Studio folder somewhere permanent. Open Device Studio.html in Google Chrome. No account is needed. Drop videos onto the artboard. Click the timeline below it and press S to split, then Backspace to delete the selected piece. Export video saves the timeline by default.
 
 ## Optional chat tools
 

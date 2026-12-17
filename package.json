@@ -13,6 +13,7 @@
   "scripts": {
     "build": "node build.cjs",
     "test": "node check-timing.mjs && node check-compositions.mjs",
+    "test:appearance": "npm run build && node check-appearance.mjs",
     "test:mcp": "node mcp/test.mjs",
     "mcp": "node mcp/server.mjs",
     "build:cloudflare": "npm test && npm run build && node hosting/package.mjs && node --test hosting/check.mjs"

@@ -79,9 +79,10 @@ function switchDevice(id, initial = false) {
   finishes(id, layout, model, refreshCards);
   $("ratio").value = layout.ratio;
   $("orientation").selectedIndex = layout.orientation;
-  model.source(mediaSource || demo());
+  model.source(clips.current()?.clip.media || mediaSource || demo());
   changeBank(layout.active, true);
-  if (!mediaSource) $("thumb").src = demo().toDataURL("image/jpeg", 0.7);
+  if (!mediaSource && !clips.current())
+    $("thumb").src = demo().toDataURL("image/jpeg", 0.7);
 }
 $("device").onchange = () => switchDevice($("device").value);
 
@@ -106,6 +107,8 @@ function lengthLabel(n) {
   return Number(n.toFixed(2)) + "s";
 }
 function timing() {
+  $("timing").hidden = speed.parentElement.hidden =
+    !!clips.plan || banks[active] === stills;
   drift.set(shot()[4] ?? 100);
   speed.value = shot()[3] ?? 1;
   fill(speed);
@@ -150,6 +153,26 @@ function segment(id, action) {
       }),
   );
 }
+const appearanceKey = "frame.appearance";
+const modes = Array.from($("appearance").children, (button) => button.value);
+const rootStyle = document.documentElement.style;
+select("appearance", modes.indexOf(rootStyle.colorScheme || "system"));
+segment("appearance", (i) => {
+  const scheme = modes[i] === "system" ? "" : modes[i];
+  rootStyle.colorScheme = scheme;
+  try {
+    if (scheme) localStorage.setItem(appearanceKey, scheme);
+    else localStorage.removeItem(appearanceKey);
+  } catch {
+    // Storage can be blocked for local files. The theme still works in this tab.
+  }
+});
+window.addEventListener("storage", ({ key, newValue }) => {
+  if (key !== appearanceKey && key !== null) return;
+  rootStyle.colorScheme =
+    newValue === "light" || newValue === "dark" ? newValue : "";
+  select("appearance", modes.indexOf(rootStyle.colorScheme || "system"));
+});
 function slider(parent, title, min, max, unit, initial, change) {
   const row = document.createElement("label");
   row.className = "control";
@@ -474,7 +497,7 @@ function sync() {
   select("ends", end);
   select("shots", index);
   const current = $("shots").children[index];
-  if (playing && current && window.innerWidth > 930)
+  if (playing && !clips.plan && current && window.innerWidth > 930)
     current.scrollIntoView({ block: "nearest" });
 }
 let animationFrame;
@@ -488,19 +511,23 @@ function pause() {
   playing = false;
   video?.pause();
   $("play").innerHTML =
-    '<svg viewBox="0 0 24 24"><path fill="white" d="M7 4l12 8-12 8z"/></svg>';
+    '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M7 4l12 8-12 8z"/></svg>';
   $("play").ariaLabel = "Play";
 }
 function go(p) {
   pause();
   t = p;
-  if (video) video.currentTime = (t * seconds()) % video.duration;
+  if (clips.plan) {
+    const cut = clips.current();
+    video.currentTime = sourceTime(cut, clips.frame);
+  } else if (video) video.currentTime = (t * seconds()) % video.duration;
   draw();
 }
 function choose(i) {
   aiming(false);
-  index = i;
   end = 0;
+  if (clips.plan) return clips.angle(i);
+  index = i;
   sync();
   go(0);
 }
@@ -523,7 +550,7 @@ $("ratio").onchange = () => {
   refreshCards();
 };
 $("orientation").onchange = () => {
-  if (!mediaSource) {
+  if (!mediaSource && !clips.current()) {
     model.source(demo());
     $("thumb").src = demo().toDataURL("image/jpeg", 0.7);
   }
@@ -533,6 +560,7 @@ $("lighting").onchange = refreshCards;
 $("ease").onchange = draw;
 function retime() {
   timing();
+  if (clips.plan) return;
   if (playing) start = performance.now() - t * seconds() * 1000;
   else go(t);
   draw();
@@ -551,6 +579,17 @@ sequence.onchange = () => {
 seek.oninput = () => go(+seek.value);
 function tick(now) {
   if (!playing) return;
+  if (clips.plan) {
+    const f = Math.floor(((now - start) * 30) / 1000);
+    if (f >= clips.plan.total) {
+      pause();
+      clips.seek(clips.plan.total - 1);
+      return;
+    }
+    clips.seek(f, true);
+    animationFrame = requestAnimationFrame(tick);
+    return;
+  }
   if (now - start >= seconds() * 1000) {
     const cycle = (timeline(sequence.checked).total * 1000) / 30;
     const elapsed = now - start;
@@ -572,12 +611,15 @@ function tick(now) {
 $("play").onclick = () => {
   aiming(false);
   if (playing) return pause();
-  if (t >= 1) go(0);
+  if (clips.plan) {
+    if (clips.frame >= clips.plan.total - 1) clips.seek(0);
+  } else if (t >= 1) go(0);
   playing = true;
-  start = performance.now() - t * seconds() * 1000;
+  start =
+    performance.now() - (clips.plan ? clips.frame / 30 : t * seconds()) * 1000;
   playMedia();
   $("play").innerHTML =
-    '<svg viewBox="0 0 24 24"><path stroke="white" stroke-width="4" d="M8 5v14M16 5v14"/></svg>';
+    '<svg viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14M16 5v14"/></svg>';
   $("play").ariaLabel = "Pause";
   animationFrame = requestAnimationFrame(tick);
 };
@@ -599,7 +641,8 @@ window.onkeydown = (e) => {
   if (
     e.code === "Space" &&
     !$("modal").open &&
-    !["INPUT", "BUTTON", "SELECT"].includes(e.target.tagName)
+    (!["INPUT", "BUTTON", "SELECT"].includes(e.target.tagName) ||
+      (clips.plan && e.target.closest("#timeline")))
   ) {
     e.preventDefault();
     $("play").click();
@@ -645,9 +688,10 @@ function mediaReady(event) {
     if (modal.open) copyMonitor();
   }
 }
-function use(media, src, name, file) {
-  $("trimVideo").hidden = !file;
-  $("trimVideo").onclick = file ? () => clips.add([file], index) : null;
+let baseName = "Add image or video",
+  baseThumb;
+function use(media, src, name) {
+  clips.clear();
   pause();
   aiming(false);
   if (url) URL.revokeObjectURL(url);
@@ -660,8 +704,8 @@ function use(media, src, name, file) {
   c.width = 160;
   c.height = 120;
   c.getContext("2d").drawImage(media, 0, 0, 160, 120);
-  $("thumb").src = c.toDataURL();
-  $("filename").textContent = name || "Add image or video";
+  $("thumb").src = baseThumb = c.toDataURL();
+  $("filename").textContent = baseName = name || "Add image or video";
   $("clear").hidden = !src;
   if ($("shots").children.length) refreshCards();
   if (src && active === 4 && index < 3) choose(5);
@@ -669,28 +713,18 @@ function use(media, src, name, file) {
 }
 function loadFiles(files) {
   if (busy || modal.open) return;
-  if (files.length > 1) clips.add([...files]);
+  if (files.length > 1 || files[0]?.type.startsWith("video/"))
+    clips.add([...files]);
   else load(files[0]);
 }
 async function load(file) {
   if (!file || busy || modal.open) return;
   const src = URL.createObjectURL(file);
   try {
-    if (file.type.startsWith("video/")) {
-      const v = document.createElement("video");
-      v.loop = v.muted = v.playsInline = true;
-      await new Promise((ok, no) => {
-        v.onloadeddata = ok;
-        v.onerror = no;
-        v.src = src;
-      });
-      use(v, src, file.name, file);
-    } else {
-      const img = new Image();
-      img.src = src;
-      await img.decode();
-      use(img, src, file.name);
-    }
+    const img = new Image();
+    img.src = src;
+    await img.decode();
+    use(img, src, file.name);
   } catch {
     URL.revokeObjectURL(src);
     alert("Could not read this file. Try PNG, JPG or H.264 MP4.");
@@ -704,7 +738,7 @@ $("file").onchange = (e) => {
 $("clear").onclick = () => use(demo());
 window.addEventListener("paste", (e) => {
   const f = e.clipboardData?.files[0];
-  if (f && !modal.open) load(f);
+  if (f && !modal.open) loadFiles([f]);
 });
 window.ondragover = (e) => {
   e.preventDefault();
@@ -761,21 +795,47 @@ let previewRAF,
 const clips = clipEditor({
   shots: () => edits,
   initialShot: (j) =>
-    banks[active] === launch ? 5 - (j % 3) : j % edits.length,
-  refresh: () => {
-    if (!clips.plan()) switchSource();
-    details();
-    editStrip(false);
+    !j ? index : banks[active] === launch ? 5 - (j % 3) : j % edits.length,
+  pause,
+  changed: (enabled) => {
+    sequence.checked = false;
+    sequence.disabled = enabled;
+    scope.querySelector('[value="clips"]').disabled = !enabled;
+    scope.value = enabled ? "clips" : "one";
+    if (!enabled) {
+      switchSource();
+      const source = clips.current()?.clip;
+      $("filename").textContent = source?.name || baseName;
+      $("thumb").src = source?.source.poster || baseThumb || demo().toDataURL();
+      $("clear").hidden = !source && !mediaSource;
+      sync();
+      go(0);
+    }
   },
-  focus: previewAt,
-  loaded: () => {
-    scope.value = "clips";
-    if (!modal.open) $("exportBtn").click();
-    else shuffle();
+  preview: (cut, frame, running, switched) => {
+    const changed = switchSource(cut.clip);
+    const at = sourceTime(cut, frame);
+    if (
+      changed ||
+      !running ||
+      (switched && Math.abs(video.currentTime - at) > 1 / 30)
+    ) {
+      video.currentTime = at;
+      if (running) playMedia();
+    }
+    if (changed || switched || index !== cut.i || !running) {
+      index = cut.i;
+      $("filename").textContent = cut.clip.name;
+      $("thumb").src = cut.clip.source.poster;
+      $("clear").hidden = false;
+      sync();
+    }
+    showFrame(clips.plan, frame, cut);
   },
 });
 function switchSource(clip) {
-  const source = clip?.media ?? mediaSource ?? demo();
+  const source =
+    clip?.media ?? clips.current()?.clip.media ?? mediaSource ?? demo();
   const next = source.videoWidth ? source : null;
   if (video === next) return false;
   video?.pause();
@@ -794,7 +854,7 @@ function sourceTime(cut, frame) {
 }
 const planNow = () =>
   scope.value === "clips"
-    ? clips.plan()
+    ? clips.plan
     : scope.value === "mix"
       ? mixPlan
       : timeline(scope.value === "all", original?.index ?? index);
@@ -834,7 +894,8 @@ function previewAt(p, seekVideo = true) {
   const frame = Math.min(plan.total - 0.0001, p * plan.total);
   const j = plan.cuts.findIndex((c) => frame < c.offset + c.frames);
   const changed = switchSource(plan.cuts[j].clip);
-  if (video && (seekVideo || changed)) {
+  const crossed = $("strip").dataset.current !== String(j);
+  if (video && (seekVideo || changed || crossed)) {
     video.currentTime = sourceTime(plan.cuts[j], frame);
     if (!seekVideo) playMedia();
   }
@@ -849,10 +910,9 @@ function previewAt(p, seekVideo = true) {
     $("strip").dataset.current = String(j);
     select("strip", j);
     select("order", j);
-    select("clipRows", j);
   }
 }
-function editStrip(rewind = true) {
+function editStrip() {
   stopEdit();
   const plan = planNow();
   $("strip").replaceChildren();
@@ -878,7 +938,7 @@ function editStrip(rewind = true) {
     };
     $("strip").append(btn);
   }
-  if (rewind) previewAt(0);
+  previewAt(0);
 }
 $("watch").onclick = () => {
   if (previewRAF) return stopEdit();
@@ -907,7 +967,8 @@ modal.onclose = () => {
   switchSource();
   if (original) {
     index = original.index;
-    go(original.t);
+    if (clips.plan) clips.seek(clips.frame);
+    else go(original.t);
     original = null;
   }
 };
@@ -1010,8 +1071,7 @@ function details() {
 function shuffle() {
   stopEdit();
   switchSource();
-  $("clipPanel").hidden = scope.value !== "clips";
-  if (scope.value === "clips") clips.render();
+
   const enabled = scope.value === "mix";
   $("mix").hidden = !enabled;
   if (enabled) {
@@ -1046,6 +1106,7 @@ $("exportBtn").onclick = () => {
   aiming(false);
   pause();
   original = { index, t };
+  if (clips.plan) scope.value = "clips";
   if (sequence.checked && scope.value === "one") scope.value = "all";
   shuffle();
   modal.showModal();
@@ -1122,7 +1183,7 @@ $("render").onclick = async () => {
         }
         const f = (i * 30) / fps;
         if (addAudio && i % fps === 0) await addAudio(i / fps);
-        if (f >= cuts[cursor].offset + cuts[cursor].frames) cursor++;
+        while (f >= cuts[cursor].offset + cuts[cursor].frames) cursor++;
         const cut = cuts[cursor];
 
         switchSource(cut.clip);
@@ -1207,7 +1268,8 @@ $("render").onclick = async () => {
     switchSource();
     modal.close();
     resize();
-    go(prev);
+    if (clips.plan) clips.seek(clips.frame);
+    else go(prev);
   }
 };
 function capture() {
@@ -1333,7 +1395,11 @@ function changeBank(i, reset = false) {
     button.classList.toggle("on", n === i);
     button.setAttribute("aria-pressed", n === i);
   });
-  choose(state.index);
+  if (clips.plan) {
+    pause();
+    clips.render();
+    clips.seek(clips.frame);
+  } else choose(state.index);
   refreshCards();
   document.querySelector(".library").scrollTop = 0;
 }

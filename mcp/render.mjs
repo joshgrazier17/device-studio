@@ -68,12 +68,18 @@ function configure(o) {
   set(el("backdropHex"), o.background);
   set(el("halation").querySelector("input"), o.halation);
   set(el("dof").querySelector("input"), o.blur);
-  if (o.kind === "video") {
-    el("exportBtn").click();
-    for (const key of ["quality", "fps", "sound", "shutter", "scope", "pace"])
-      set(el(key), o[key], "change");
-    if (o.scope === "mix") set(el("mixLength"), o.seconds);
-  }
+}
+function openExport(o) {
+  const el = (id) => document.getElementById(id);
+  const set = (input, value, event = "input") => {
+    if (value === undefined) return;
+    input.value = value;
+    input.dispatchEvent(new Event(event, { bubbles: true }));
+  };
+  el("exportBtn").click();
+  for (const key of ["quality", "fps", "sound", "shutter", "scope", "pace"])
+    set(el(key), o[key], "change");
+  if (o.scope === "mix") set(el("mixLength"), o.seconds);
 }
 
 export async function studio(options, signal) {
@@ -111,38 +117,24 @@ export async function studio(options, signal) {
           basename(input),
         );
       }
+      if (input)
+        await p.evaluate(() => {
+          const mode = document.getElementById("clipMode");
+          if (!mode.hidden) mode.click();
+        });
       const catalog = await p.evaluate(configure, options);
       if (catalog) return catalog;
       if (paths.length) {
+        await p
+          .locator("#clipFiles")
+          .evaluate((el, clips) => (el.clipSettings = clips), options.clips);
         await p.setInputFiles("#clipFiles", paths);
         await p.waitForFunction(
-          (n) => document.querySelectorAll("#clipRows>div").length === n,
+          (n) => document.getElementById("clipRows").children.length === n,
           paths.length,
         );
-        await p.evaluate((clips) => {
-          clips.forEach(({ start, seconds, shot }, i) => {
-            const row = () => document.getElementById("clipRows").children[i];
-            function apply(el, value) {
-              el.value = value;
-              el.dispatchEvent(new Event("change"));
-            }
-            if (shot) {
-              const select = row().querySelector("select");
-              const option = Array.from(select.options).find(
-                (o) => o.text.toLowerCase() === shot.toLowerCase(),
-              );
-              if (!option) throw Error("Unknown shot for clip " + (i + 1));
-              apply(select, option.value);
-            }
-            for (const [j, v] of [start, seconds].entries()) {
-              const input = row().querySelectorAll("input")[j];
-              if (v > Number(input.max) + 0.00001)
-                throw Error("Trim exceeds video duration for clip " + (i + 1));
-              apply(input, v);
-            }
-          });
-        }, options.clips);
       }
+      if (options.kind === "video") await p.evaluate(openExport, options);
       const still = options.kind === "image";
       const [download] = await Promise.all([
         p.waitForEvent("download", { timeout: 900000 }),

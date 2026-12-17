@@ -2,6 +2,14 @@
 
 Open Device Studio.html in desktop Chrome. Everything runs locally. No account, server or network is needed for editing or exporting.
 
+Use the sun, monitor or moon in the header to choose Light, System or Dark. Frame follows your system by default and remembers overrides in this browser. Appearance only changes the editor. Use Lighting to set the backdrop in your export.
+
+## Cut a video
+
+Drop one or more videos onto the artboard. Use **+** to append more. Click or drag across the filmstrip to scrub and use the arrow keys to step one frame. Click the scissors or press **S** to split. Backspace removes the selected piece and **⌘Z** undoes an edit. Drag either end of the selected clip inward to trim or use the chevrons to reorder clips.
+
+Select a clip and choose a shot in the library to change its angle. Export video defaults to the edited timeline. **Shot only** loops the selected source with the usual duration and speed controls. Click **Timeline** to resume editing. Cuts are local to the open page.
+
 ## Make a post
 
 Choose X posts → Straight on for a subtle repeating float. Drift changes the distance travelled. Pan speed and duration set the loop time. Choose 1:1 for square output or keep the current ratio. The camera loops independently of the uploaded video.

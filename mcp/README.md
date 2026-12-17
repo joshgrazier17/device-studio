@@ -70,7 +70,7 @@ claude mcp add --scope user device_studio -- "$(command -v node)" "$PWD/mcp/serv
 
 ## Multi-video timeline
 
-In the editor, drop several videos together or choose **Export video → Include → Clip timeline**. Add, trim and reorder clips, choose an angle per clip from the current bank, and use the numbered strip to preview cuts. The timeline is kept in the current page session. Save setup excludes local recordings.
+Drop recordings onto the artboard or click **+** below it. Click the filmstrip to position the playhead. Cut with the scissors or **S**, then delete unwanted pieces with Backspace. Choose a shot from the library to change the selected clip’s angle. The timeline is kept in the current page session. Save setup excludes local recordings.
 
 In render_video pass an ordered clips array instead of a single media path. Each clip uses an absolute video path, optional start time, required length in seconds and optional shot name. Each shot spans its clip. The export is silent by default and the duration comes from the clips, rounded to the nearest 1/30 second each.
 
