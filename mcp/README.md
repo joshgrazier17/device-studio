@@ -8,6 +8,20 @@ Ask your assistant to use `device_studio` and attach a screenshot or recording, 
 
 Each request starts an isolated offline Chrome page using the built Device Studio.html. Your open editor and saved setup stay separate. Files get unique names in `~/Movies/Device Studio`. Set the server environment variable `DEVICE_STUDIO_OUTPUT` to change that directory. The MCP returns local paths. No server port or API key is required.
 
+## Shared workflow
+
+Register the MCP once per user as described below. From the source checkout, link the same skill to Codex and Claude Code. Skip links that already exist.
+
+```sh
+mkdir -p "$HOME/.agents/skills" "$HOME/.claude/skills"
+ln -s "$PWD/skills/device-studio" "$HOME/.agents/skills/device-studio"
+ln -s "$PWD/skills/device-studio" "$HOME/.claude/skills/device-studio"
+```
+
+Ask for “our usual X mockup” with a recording, or use `$device-studio` in Codex and `/device-studio` in Claude Code. Both read [one skill](../skills/device-studio/SKILL.md). The skill checks the current preset catalog before rendering. Put project-specific choices in `device-studio.json`.
+
+The source checkout checks the editor build on each request. The local server reloads changes to `mcp/tools.mjs`, `mcp/project.mjs` and `mcp/render.mjs` between calls. In-flight exports keep their handlers. Reconnect after changing the launcher, installing dependencies, or if a client still shows an older tool list. Start a fresh conversation if an older one has cached skill instructions. The downloaded team kit follows published releases independently.
+
 ## Install on another Mac
 
 Install Node.js 22+ and Google Chrome. From the extracted studio source directory run

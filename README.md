@@ -4,6 +4,12 @@ Open Device Studio.html in desktop Chrome. Everything runs locally. No account, 
 
 Use the sun, monitor or moon in the header to choose Light, System or Dark. Frame follows your system by default and remembers overrides in this browser. Appearance only changes the editor. Use Lighting to set the backdrop in your export.
 
+## Open on a Mac
+
+With Node, Chrome and dependencies installed, run `npm run install:mac` once in this checkout. Open **Device Studio** from Spotlight or your personal Applications folder. It checks the build and opens the local editor in a dedicated Chrome window. The launcher points to this folder, so keep it in place. Existing windows keep their current timeline. Finish your work before reopening to see a new build.
+
+See [the shared skill and local MCP](mcp/README.md#shared-workflow) to render from any project in Codex or Claude Code.
+
 ## Cut a video
 
 Drop one or more videos onto the artboard. Use **+** to append more. Click or drag across the filmstrip to scrub and use the arrow keys to step one frame. Click the scissors or press **S** to split. Backspace removes the selected piece and **⌘Z** undoes an edit. Drag either end of the selected clip inward to trim or use the chevrons to reorder clips.

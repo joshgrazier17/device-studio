@@ -1,0 +1,10 @@
+interface:
+  display_name: "Device Studio"
+  short_description: "Render iPhone and iPad mockups from local media"
+  default_prompt: "Use $device-studio to turn this recording into a subtle iPhone mockup for X."
+dependencies:
+  tools:
+    - type: "mcp"
+      value: "device_studio"
+      description: "Local Device Studio renderer"
+      transport: "stdio"

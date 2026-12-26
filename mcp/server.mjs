@@ -1,141 +1,81 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { z } from "zod";
-import { studio } from "./render.mjs";
-import { projectDir, resolveProject } from "./project.mjs";
+import { watchFile } from "node:fs";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { studioTools } from "./tools.mjs";
+import * as renderer from "./render.mjs";
+import * as project from "./project.mjs";
+
 const server = new McpServer({ name: "device-studio", version: "1.0.0" });
-const device = z
-  .enum(["phone", "ipad"])
-  .optional()
-  .describe("iPhone 18 Pro or 13-inch iPad Pro");
-const percent = z.number().int().min(0).max(100).optional();
-const common = {
-  device,
-  media: z
-    .string()
-    .min(1)
-    .optional()
-    .describe(
-      "Absolute local screen image or video path. Omit for the demo screen.",
-    ),
-  bank: z.string().optional(),
-  shot: z
-    .string()
-    .optional()
-    .describe("Name from list_presets. Defaults to first shot."),
-  finish: z.string().optional(),
-  fit: z.enum(["Fill", "Fit", "Stretch"]).optional(),
-  ratio: z.enum(["16:9", "9:16", "1:1", "4:3", "4:5"]).optional(),
-  orientation: z.enum(["Portrait", "Landscape"]).optional(),
-  background: z
-    .string()
-    .regex(/^#[\da-fA-F]{6}$/)
-    .optional(),
-  blur: percent,
-  halation: percent,
-};
-const { media, ...style } = common;
-function register(name, kind, description, inputSchema) {
-  server.registerTool(
-    name,
+const registered = new Map();
+
+// Build from this trusted checkout only, never from a caller's projectDir.
+let building;
+function install(define, { studio }, settings) {
+  const tools = define(
     {
-      description,
-      inputSchema: { ...inputSchema, projectDir },
-      annotations: {
-        readOnlyHint: kind === "catalog",
-        destructiveHint: false,
-        openWorldHint: false,
+      async studio(...args) {
+        if (process.env.DEVICE_STUDIO_LIVE !== "off") {
+          building ??= promisify(execFile)(process.execPath, ["build.cjs"], {
+            cwd: new URL("../", import.meta.url),
+          }).finally(() => {
+            building = undefined;
+          });
+          await building;
+        }
+        return studio(...args);
       },
     },
-    async (args, extra) => {
-      try {
-        if (args.clips) {
-          if (args.media || args.shot || args.speed || args.scope !== "one")
-            throw Error("Use clips instead of media, shot, speed or scope.");
-          args.scope = "clips";
-        }
-        if (args.scope && args.scope !== "one" && (args.shot || args.speed))
-          throw Error("Use shot and speed only for a single shot.");
-        const progressToken = extra._meta?.progressToken;
-        let elapsed = 0;
-        const timer = setInterval(() => {
-          if (progressToken !== undefined)
-            extra
-              .sendNotification({
-                method: "notifications/progress",
-                params: {
-                  progressToken,
-                  progress: (elapsed += 10),
-                  message: "Rendering in Device Studio (seconds elapsed)",
-                },
-              })
-              .catch(() => {});
-        }, 10000);
-        try {
-          const { options, path } = await resolveProject(args, style, kind);
-          const result = await studio(options, extra.signal);
-          if (path) result.projectConfig = path;
-          return { content: [{ type: "text", text: JSON.stringify(result) }] };
-        } finally {
-          clearInterval(timer);
-        }
-      } catch (e) {
-        return { isError: true, content: [{ type: "text", text: e.message }] };
-      }
-    },
+    settings,
   );
+  const obsolete = new Set(registered.keys());
+  for (const [name, config, callback] of tools) {
+    const old = registered.get(name);
+    if (old) {
+      const { inputSchema, ...metadata } = config;
+      old.update({ ...metadata, paramsSchema: inputSchema, callback });
+    } else {
+      registered.set(name, server.registerTool(name, config, callback));
+    }
+    obsolete.delete(name);
+  }
+  for (const name of obsolete) {
+    registered.get(name).remove();
+    registered.delete(name);
+  }
 }
-register(
-  "list_presets",
-  "catalog",
-  "List Device Studio banks, shots and finishes for a device.",
-  { device },
-);
-register(
-  "render_image",
-  "image",
-  "Save a high-resolution local PNG mockup. Returns an absolute path. Frame is a fraction of the shot.",
-  { ...common, frame: z.number().min(0).max(1).default(0.5) },
-);
-register(
-  "render_video",
-  "video",
-  "Save a local MP4 mockup. Use clips for an ordered multi-video timeline, or choose one shot, all six or a random mix. Returns an absolute path.",
-  {
-    ...common,
-    clips: z
-      .array(
-        z.object({
-          media: z.string().min(1),
-          start: z.number().nonnegative().default(0),
-          seconds: z.number().min(0.1),
-          shot: z.string().optional(),
-        }),
-      )
-      .min(1)
-      .optional()
-      .describe(
-        "Ordered local videos with per-clip start and length in seconds and optional shot. Overrides global duration.",
-      ),
-    scope: z.enum(["one", "all", "mix"]).default("one"),
-    seconds: z
-      .number()
-      .int()
-      .min(1)
-      .max(120)
-      .default(5)
-      .describe(
-        "Total for mix. Otherwise base seconds per shot before speed adjustment.",
-      ),
-    speed: z.number().min(0.25).max(4).multipleOf(0.05).optional(),
-    quality: z.enum(["720", "1080", "2160"]).default("1080"),
-    fps: z.enum(["24", "30", "60"]).default("30"),
-    sound: z.enum(["off", "score"]).default("off"),
-    shutter: z.enum(["0", "0.25", "0.5"]).optional(),
-    pace: z
-      .enum(["1.25", "2.5", "4"])
-      .optional()
-      .describe("Average seconds per cut for mix"),
-  },
-);
+
+install(studioTools, renderer, project);
 await server.connect(new StdioServerTransport());
+
+// The team kit is a fixed release. In a checkout, keep the stdio connection
+// and in-flight requests alive while swapping in the next set of handlers.
+if (process.env.DEVICE_STUDIO_LIVE !== "off") {
+  const files = ["tools.mjs", "render.mjs", "project.mjs"];
+  let timer;
+  let revision = 0;
+  const refresh = () => {
+    clearTimeout(timer);
+    const next = ++revision;
+    timer = setTimeout(async () => {
+      try {
+        const [{ studioTools }, render, settings] = await Promise.all(
+          files.map(
+            (file) => import(new URL(file + "?v=" + next, import.meta.url)),
+          ),
+        );
+        if (next === revision) install(studioTools, render, settings);
+      } catch (err) {
+        console.error("Device Studio could not reload:", err.message);
+      }
+    }, 120);
+  };
+  for (const file of files) {
+    watchFile(
+      new URL(file, import.meta.url),
+      { persistent: false, interval: 1000 },
+      refresh,
+    );
+  }
+}

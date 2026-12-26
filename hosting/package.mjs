@@ -1,3 +1,4 @@
+import { buildSync } from "esbuild";
 import { createHash } from "node:crypto";
 import { kit, manifest, updateToken } from "./channel.mjs";
 import {
@@ -34,7 +35,19 @@ for (const name of ["render", "project"]) {
   const path = "mcp/" + name + ".mjs";
   files[path] = read(path);
 }
-files["mcp/runtime.mjs"] = read("mcp/server.mjs");
+// Existing installers stage just runtime, project and render. Inline the tool
+// definitions and exclude the checkout's file watcher from the released server.
+files["mcp/runtime.mjs"] = buildSync({
+  entryPoints: ["mcp/server.mjs"],
+  bundle: true,
+  format: "esm",
+  minifySyntax: true,
+  platform: "node",
+  packages: "external",
+  external: ["./render.mjs", "./project.mjs"],
+  define: { "process.env.DEVICE_STUDIO_LIVE": '"off"' },
+  write: false,
+}).outputFiles[0].contents;
 const sha = (data) => createHash("sha256").update(data).digest("hex");
 const version = sha(Object.values(files).map(sha).join(""));
 const token = await updateToken(

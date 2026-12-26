@@ -41,6 +41,9 @@ test("release includes the same standalone editor as the current build", () => {
     ),
   );
   assert.ok(kit["Device Studio/mcp/server.mjs"]);
+  const runtime = Buffer.from(kit["Device Studio/mcp/runtime.mjs"]).toString();
+  assert.doesNotMatch(runtime, /watchFile|build\.cjs|from ["']\.\/tools\.mjs/);
+  assert.match(runtime, /render_video/);
 });
 
 test("private link unlocks editor and kit, rotation revokes it", async () => {
