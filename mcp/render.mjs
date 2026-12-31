@@ -3,6 +3,28 @@ import { mkdir, realpath, stat } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { basename, join, isAbsolute } from "node:path";
+import { fileURLToPath } from "node:url";
+
+export function launchStudio() {
+  return chromium.launch({
+    ...(process.env.DEVICE_STUDIO_CHROME
+      ? { executablePath: process.env.DEVICE_STUDIO_CHROME }
+      : { channel: "chrome" }),
+    args: ["--enable-unsafe-swiftshader"],
+  });
+}
+
+export async function openStudioPage(page) {
+  const html = new URL("../Device Studio.html", import.meta.url);
+  if (!process.env.DEVICE_STUDIO_CHROME) return page.goto(html.href);
+  // Serve only the bundled editor to managed Chromium in the isolated
+  // offline context. The loopback URL gives WebCodecs a secure origin.
+  const url = "http://localhost/Device%20Studio.html";
+  await page.route(url, (route) => route.fulfill({
+    path: fileURLToPath(html), contentType: "text/html; charset=utf-8",
+  }));
+  return page.goto(url);
+}
 
 async function mediaPath(input) {
   if (!input) return;
@@ -19,7 +41,7 @@ async function mediaPath(input) {
 function configure(o) {
   const el = (id) => document.getElementById(id);
   const buttons = (id) =>
-    Array.from(el(id).querySelectorAll("button")).filter((b) => !b.hidden);
+    Array.from(el(id).querySelectorAll("button")).filter((b) => !b.closest("[hidden]"));
   const choose = (id, name) => {
     const list = buttons(id),
       label = (b) => (id === "finishes" ? b.title : b.textContent.trim());
@@ -46,6 +68,8 @@ function configure(o) {
     });
     return {
       device: o.device,
+      scene: o.scene,
+      scenes: buttons("scenes").map((b) => ({ id: b.value, name: b.textContent.trim() })),
       finishes: buttons("finishes").map((b) => b.title),
       banks,
     };
@@ -55,9 +79,13 @@ function configure(o) {
   set(el("orientation"), o.orientation, "change");
   if (o.finish) choose("finishes", o.finish);
   if (o.fit) choose("fit", o.fit);
+  if (o.scene === "desk")
+    for (const key of ["keyboard", "pen"])
+      if (o[key] !== undefined && el(key).checked !== o[key]) el(key).click();
   choose("banks", o.bank);
   if (o.shot) choose("shots", o.shot);
   else buttons("shots")[0].click();
+  set(el("hinge").querySelector("input"), o.angle);
   if (o.seconds && o.scope !== "mix") {
     if (!Array.from(el("duration").options).some((a) => +a.value === o.seconds))
       el("duration").add(new Option(o.seconds + "s", o.seconds));
@@ -84,13 +112,12 @@ function openExport(o) {
 
 export async function studio(options, signal) {
   const input = await mediaPath(options.media);
+  const cover = await mediaPath(options.cover);
+  if (cover && !/\.(png|jpe?g|webp)$/i.test(cover)) throw Error("Use a still image for the Duo cover.");
   const paths = await Promise.all(
     (options.clips || []).map((clip) => mediaPath(clip.media)),
   );
-  const browser = await chromium.launch({
-    channel: "chrome",
-    args: ["--enable-unsafe-swiftshader"],
-  });
+  const browser = await launchStudio();
   const close = () => browser.close();
   signal.addEventListener("abort", close, { once: true });
   try {
@@ -107,9 +134,16 @@ export async function studio(options, signal) {
       p.on("pageerror", reject);
     });
     async function run() {
-      await p.goto(new URL("../Device Studio.html", import.meta.url).href);
+      p.setDefaultTimeout(120000);
+      await p.addInitScript(() => { window.deviceStudioRenderOnly = true; });
+      await openStudioPage(p);
       await p.waitForSelector("#shots button");
-      if (options.device === "ipad") await p.selectOption("#device", "ipad");
+      if (options.scene === "desk") await p.click('#scenes [value="desk"]');
+      if (options.device !== "phone") await p.selectOption("#device", options.device);
+      if (cover) {
+        await p.setInputFiles("#coverFile", cover);
+        await p.waitForSelector("#clearCover");
+      }
       if (input) {
         await p.setInputFiles("#file", input);
         await p.waitForFunction(
@@ -136,8 +170,11 @@ export async function studio(options, signal) {
       }
       if (options.kind === "video") await p.evaluate(openExport, options);
       const still = options.kind === "image";
+      // A managed software renderer may take longer, especially with
+      // the six exposure samples per frame used for motion blur.
+      const timeout = process.env.DEVICE_STUDIO_CHROME ? 3600000 : 900000;
       const [download] = await Promise.all([
-        p.waitForEvent("download", { timeout: 900000 }),
+        p.waitForEvent("download", { timeout }),
         p.click(still ? "#save" : "#render"),
       ]);
       const dir =
@@ -149,7 +186,7 @@ export async function studio(options, signal) {
         randomUUID() + "-" + basename(download.suggestedFilename()),
       );
       await download.saveAs(file);
-      return { file, device: options.device, bank: options.bank };
+      return { file, device: options.device, scene: options.scene, bank: options.bank };
     }
     return await Promise.race([run(), errors]);
   } finally {

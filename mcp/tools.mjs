@@ -3,12 +3,21 @@ import { z } from "zod";
 export function studioTools({ studio }, { projectDir, resolveProject }) {
   const tools = [];
   const device = z
-    .enum(["phone", "ipad"])
+    .enum(["phone", "ipad", "duo", "galaxy"])
     .optional()
-    .describe("iPhone 18 Pro or 13-inch iPad Pro");
+    .describe("iPhone 18 Pro, 13-inch iPad Pro, Duo or Galaxy. Duo and Galaxy select the desk.");
+  const scene = z.enum(["studio", "desk"]).optional()
+    .describe("Studio or the fixed overhead Dawn Desk.");
   const percent = z.number().int().min(0).max(100).optional();
   const common = {
     device,
+    scene,
+    keyboard: z.boolean().optional().describe("Show the desk keyboard."),
+    pen: z.boolean().optional().describe("Show the desk pen."),
+    angle: z.number().int().min(0).max(180).optional()
+      .describe("Opening in degrees for Duo → Set angle. Zero is closed."),
+    cover: z.string().min(1).optional()
+      .describe("Absolute local PNG, JPEG or WebP for the Duo cover. Otherwise uses the same screen."),
     media: z
       .string()
       .min(1)
@@ -32,7 +41,7 @@ export function studioTools({ studio }, { projectDir, resolveProject }) {
     blur: percent,
     halation: percent,
   };
-  const { media, ...style } = common;
+  const { media, cover, ...style } = common;
   function register(name, kind, description, inputSchema) {
     tools.push([
       name,
@@ -91,8 +100,8 @@ export function studioTools({ studio }, { projectDir, resolveProject }) {
   register(
     "list_presets",
     "catalog",
-    "List Device Studio banks, shots and finishes for a device.",
-    { device },
+    "List scenes, banks, shots and finishes for the selected device and scene.",
+    { device, scene },
   );
   register(
     "render_image",

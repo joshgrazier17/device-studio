@@ -49,7 +49,11 @@
   <div class="formats">
     <select id="device" aria-label="Device">
       <option value="ipad">13″ iPad Pro</option>
-      <option value="phone">iPhone 18 Pro</option></select
+      <option value="phone">iPhone 18 Pro</option>
+      <optgroup label="Dawn Desk">
+        <option value="duo">Duo</option>
+        <option value="galaxy">Galaxy</option>
+      </optgroup></select
     ><select id="ratio" aria-label="Aspect ratio">
       <option value="16">16:9</option>
       <option value="9">9:16</option>
@@ -71,8 +75,16 @@
 </header>
 <main>
   <nav class="library" aria-label="Shot library">
+    <h3>Scenes</h3>
+    <div id="scenes" role="group" aria-label="Scenes"></div>
+    <div id="deskControls" hidden>
+      <div class="pair">
+        <label class="row"><input id="keyboard" type="checkbox" checked />Keyboard</label>
+        <label class="row"><input id="pen" type="checkbox" checked />Pen</label>
+      </div>
+    </div>
     <div class="pair">
-      <h3>Compositions</h3>
+      <h3 id="groupTitle">Compositions</h3>
       <button
         class="plain"
         id="resetBank"
@@ -83,6 +95,8 @@
       </button>
     </div>
     <div id="banks">
+      <div id="deskBanks" class="bankGroup" role="group" aria-label="Desk cameras" hidden></div>
+      <div id="studioBanks">
       <div
         class="bankGroup"
         id="compositions"
@@ -103,6 +117,7 @@
         role="group"
         aria-label="Motion banks"
       ></div>
+      </div>
     </div>
     <div class="pair listTitle">
       <h3 id="shotsTitle">Shots</h3>
@@ -239,6 +254,14 @@
           <button class="on">Fill</button><button>Fit</button
           ><button>Stretch</button>
         </div>
+        <div id="coverControl" hidden>
+          <input type="file" id="coverFile" accept="image/*" hidden />
+          <div class="pair">
+            <button id="pickCover" class="plain">Add cover image</button>
+            <button id="clearCover" class="plain" hidden>Remove</button>
+          </div>
+          <small id="coverName" aria-live="polite">The cover uses the same media.</small>
+        </div>
       </section>
       <section>
         <div class="pair">
@@ -260,6 +283,7 @@
           >
         </div>
         <small id="compositionHint" hidden></small>
+        <div id="hinge" hidden></div>
         <div id="params"></div>
         <div id="drift" hidden></div>
         <label class="control"
@@ -291,6 +315,7 @@
             <option value="3">Blue rim</option>
           </select>
         </div>
+        <div id="backdropControls">
         <label class="pair" style="margin-top: 14px"
           >Backdrop<select id="stage">
             <option value="0">Solid colour</option>
@@ -310,6 +335,7 @@
             spellcheck="false"
             placeholder="#FFFFFF"
         /></label>
+        </div>
         <div id="lights"></div>
       </section>
     </div>
