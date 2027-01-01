@@ -1,5 +1,6 @@
 import { rearLayout } from "./rear";
 import { display } from "./corners";
+import { tablet } from "./ipad-dimensions.mjs";
 
 const base = { shade: 0, fov: 24, teaser: true };
 export const glimpses = {
@@ -62,7 +63,7 @@ export function teaserTarget(bank, i, phone, portrait, target, demo) {
             [0.32, 0.32],
             [0.51, 0.73],
           ][i];
-    const [w, h] = phone ? display : [2.636, 1.977];
+    const [w, h] = phone ? display : tablet.display;
     return portrait
       ? [(v - 0.5) * w, (u - 0.5) * h, 0.0052]
       : [(u - 0.5) * w, (0.5 - v) * h, 0.0052];
@@ -74,7 +75,7 @@ export function teaserTarget(bank, i, phone, portrait, target, demo) {
     [x, y, tip],
     [x - r * 0.61, y + r * 0.59, tip],
     phone ? [-1.36, 0.57, 0.0052] : [-1.29, 0.94, 0.0052],
-    phone ? [-0.538, -0.725, -0.079] : [-1.2147, 1.08, -0.021],
+    phone ? [-0.538, -0.725, -0.079] : tablet.volume,
     [...pos(ports.find((p) => p[3] === 0)), z],
     [x + r * 0.65, y - r * 0.5, tip],
   ][i];

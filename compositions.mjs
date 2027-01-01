@@ -1,3 +1,5 @@
+import { tablet } from "./ipad-dimensions.mjs";
+
 const setup = {
   light: 4,
   shade: 11,
@@ -43,8 +45,7 @@ export function compositionAnchor(bank, i, portrait, phone) {
   const bottom = bank === stills && i === 2;
   const edge = bank === stills ? i === 3 : i === 4;
   if (!top && !bottom && !edge) return null;
-  const halfLong = phone ? 1.5 : 1.408,
-    halfShort = phone ? 0.719 : 1.0775;
+  const [halfLong, halfShort] = phone ? [1.5, 0.719] : tablet.half;
   const side = edge || i === 4 ? -1 : i === 5 ? 1 : 0;
   const vertical = edge ? 0 : top ? 1 : -1;
   return portrait

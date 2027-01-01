@@ -101,7 +101,9 @@ Optionally place a device-studio.json at the root of any project or inside a sub
 
 The nearest file wins. The server starts at the explicit projectDir, otherwise at the source media folder, otherwise at its working directory. It stops at the Git root. Pass an absolute projectDir when the recording lives outside the project or your client launches elsewhere. Each call reads the settings again and returns the config path when used.
 
-Supported keys include the example fields plus scene, keyboard, pen, angle, orientation, blur and fit. Explicit request settings override defaults. Changing scenes clears the previous bank and shot. Changing banks clears the default shot, changing devices clears the default finish, and multi-shot exports ignore the default shot. A project file cannot set input or output paths, including a cover image.
+Supported keys include the example fields plus scene, keyboard, pen, angle, orientation, blur, glare and fit. For stills and video, `glare` controls screen reflections from 0 to 55 percent. Use `0` for a clear screen or leave it out to keep the bank setting.
+
+Explicit request settings override defaults. Changing scenes clears the previous bank and shot. Changing banks clears the default shot, changing devices clears the default finish, and multi-shot exports ignore the default shot. A project file cannot set input or output paths, including a cover image.
 
 For Claude Code, run this from the studio checkout to register for your user account.
 

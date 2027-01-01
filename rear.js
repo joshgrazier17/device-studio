@@ -1,3 +1,4 @@
+import { tablet } from "./ipad-dimensions.mjs";
 import { badge } from "./badge";
 import * as T from "three";
 import { alloy, shell, shellSegments } from "./materials";
@@ -25,9 +26,9 @@ const specs = {
     ],
   },
   pad: {
-    unit: 0.01,
-    half: [1.408, 1.0775],
-    back: -0.046,
+    unit: tablet.unit,
+    half: tablet.half,
+    back: tablet.back,
     rise: 1.69,
     glass: 0.54,
     platform: [20.04, 20.04, 26.8, 26.8, 8, 2.32],

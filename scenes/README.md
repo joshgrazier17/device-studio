@@ -8,7 +8,7 @@ The editor, MCP and the local team kit use the same build. Keep new images in th
 
 - [Motion](motion.mjs) converts a shot and normalized playhead position into a hinge pose, display gains and camera tracking. The zero-roll camera looks down the Z axis. The camera travels along the tabletop and changes distance to zoom.
 - [Hardware](hardware.mjs) builds the Duo and Galaxy in millimetres. The Duo has a stationary right half and a moving left half. A shared pivot carries both displays and the cover camera. The inside glass has continuous texture coordinates across a shallow crease. Dimensions follow design mockups and an inferred hinge. They are approximations.
-- [The handset renderer](handset.js) binds the screen image or video and optional cover to the live geometry. The iPhone and iPad use their original meshes in [model.js](../model.js). Both paths use the same [table](table.js) and camera framing.
+- [The handset renderer](handset.js) binds the screen image or video and optional cover to the live geometry. The iPhone and iPad share their Studio meshes in [model.js](../model.js). The desk uses the same [iPad dimensions](../ipad-dimensions.mjs) to size the shadow and position the props. Both paths use the same [table](table.js) and camera framing.
 - The oak, keyboard and pen are separate overhead renders. Their original contact shadows travel with the props. The device shadow is computed each frame using the case dimensions, height of the moving leaf and window direction. Its softness increases with distance from the oak. Prop positions depend on the canvas and device size and stay fixed during the shot.
 
 | Asset | Extent in mm | Centre in mm | Source |

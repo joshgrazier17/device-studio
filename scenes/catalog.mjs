@@ -1,8 +1,17 @@
+import { halfWidth, halfHeight, depth, shoulder, mm } from "../ipad-dimensions.mjs";
+
 // Layout and shot settings live under stable scene IDs. Studio retains
 // its original bank indices and storage keys for existing installations.
 export const devices = {
   phone: { title: "iPhone 18 Pro", width: 71.9, height: 150, depth: 8.75, radius: 13.2, unit: 50 },
-  ipad: { title: "13″ iPad Pro", width: 216, height: 282, depth: 6.1, radius: 14, unit: 100 },
+  ipad: {
+    title: "13″ iPad Pro",
+    width: 2 * halfHeight,
+    height: 2 * halfWidth,
+    depth,
+    radius: shoulder,
+    unit: 1 / mm,
+  },
   duo: { title: "Duo", width: 164.6, height: 117.8, depth: 7.66, radius: 12.2, unit: 50 },
   galaxy: { title: "Galaxy", width: 71.7, height: 149.6, depth: 8.66, radius: 8, unit: 50 },
 };

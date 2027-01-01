@@ -38,6 +38,13 @@ export function studioTools({ studio }, { projectDir, resolveProject }) {
       .string()
       .regex(/^#[\da-fA-F]{6}$/)
       .optional(),
+    glare: z
+      .number()
+      .int()
+      .min(0)
+      .max(55)
+      .optional()
+      .describe("Screen reflection strength in percent. Use 0 for clear glass."),
     blur: percent,
     halation: percent,
   };

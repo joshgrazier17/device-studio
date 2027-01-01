@@ -20,6 +20,7 @@ Use the connected `device_studio` MCP. Work locally and return the finished file
 - **Duo** — use Portrait for a vertical hinge. Choose Open for a fixed overhead opening or Follow fold to keep the device centred. Other shots include Close, Cover, Unfolded and Set angle (0–180°). Pass an optional absolute PNG, JPEG or WebP path in `cover`. Otherwise the same image or video appears outside and inside. Check both crops and the moving hinge. Use the 466 × 678 and 951 × 669 screen proportions for separate inputs.
 - **Usual X / Twitter post** — silver iPhone (`phone`, `Silver`), Portrait, `X posts` → `Straight on`, 4:5, #F5F5F3, zero blur and halation. Keep the whole phone visible and the subtle float. Use 9:16 for full-screen vertical or Reels.
 - **Still** — `render_image` with `Stills` → `Full frame` or a matching crop. Use `render_video` with Stills for a moving screen in a fixed device.
+- **Glass** — Set `glare: 0` for a reflection-free screen. This matches the editor’s Glare setting (0–55%). Leave it out to keep the bank’s lighting.
 - **Teaser** — `Glimpse` for close screen details or `Hardware` for lenses and edges. Start with blur 85 and halation 0. For a quick montage use `scope: "mix"`, total whole `seconds` and `pace: "2.5"`. Keep a few details legible. Omit global shot and speed on a mix.
 
 ## Export and verify

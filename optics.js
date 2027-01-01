@@ -10,7 +10,7 @@ export function optics(renderer, scene, camera, body, glass, phone = false) {
     return [p.x, p.y, p.z];
   }
   const raw = new T.WebGLRenderTarget(1, 1, { samples: 4 });
-  if (phone) raw.depthTexture = new T.DepthTexture(1, 1, T.UnsignedIntType);
+  raw.depthTexture = new T.DepthTexture(1, 1, T.UnsignedIntType);
   const target = () => new T.WebGLRenderTarget(1, 1, { depthBuffer: false });
   const temp = target(),
     bright = target(),
@@ -56,6 +56,7 @@ export function optics(renderer, scene, camera, body, glass, phone = false) {
    float z=texture2D(depthMap,v).x;
    float dist=projection.x*projection.y/(projection.y-z*(projection.y-projection.x));
    float coc=abs(dist-focusDepth)/max(dist,.1);
+   ${phone ? "" : "if(z>=.999998)coc=d/focusDepth;"}
    float width=widthOfField*.16;
    float f=1.-exp(-max(0.,coc-width)*7.2);
    return shortSide()*.031*strength*f;
@@ -143,7 +144,7 @@ export function optics(renderer, scene, camera, body, glass, phone = false) {
             fx.point[2] ?? glass.position.z,
           ),
         );
-        u.focusDepth.value = phone ? camera.position.z - world.z : 0;
+        u.focusDepth.value = camera.position.z - world.z;
         const projected = world.clone().project(camera);
         const f = u.focus.value.set(
           (projected.x + 1) / 2,

@@ -12,7 +12,7 @@
   "private": true,
   "scripts": {
     "build": "node build.cjs",
-    "test": "node check-timing.mjs && node check-compositions.mjs && node check-scenes.mjs",
+    "test": "node check-timing.mjs && node check-compositions.mjs && node check-ipad.mjs && node check-scenes.mjs",
     "test:appearance": "npm run build && node check-appearance.mjs",
     "test:scenes": "npm run build && node check-desk.mjs",
     "test:mcp": "node --test mcp/check-live.mjs mcp/check-scenes.mjs && node mcp/test.mjs",
