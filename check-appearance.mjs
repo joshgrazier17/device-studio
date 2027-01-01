@@ -1,11 +1,8 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { chromium } from "playwright-core";
+import { launchStudio, openStudioPage } from "./mcp/render.mjs";
 
-const browser = await chromium.launch({
-  channel: "chrome",
-  args: ["--enable-unsafe-swiftshader"],
-});
+const browser = await launchStudio();
 try {
   const page = await browser.newPage({
     offline: true,
@@ -13,6 +10,7 @@ try {
     reducedMotion: "reduce",
   });
   const errors = [];
+  page.setDefaultTimeout(120000);
   page.on("pageerror", (e) => errors.push(e.message));
   const paper = () =>
     page.evaluate(() => getComputedStyle(document.body).backgroundColor);
@@ -20,7 +18,7 @@ try {
     page.locator('#appearance [aria-pressed="true"]').getAttribute("value");
   const choose = (mode) =>
     page.locator('#appearance button[value="' + mode + '"]').click();
-  await page.goto(new URL("./Device Studio.html", import.meta.url).href);
+  await openStudioPage(page);
   await page.waitForSelector("#shots button");
   assert.equal(await selected(), "system");
   const light = await paper();

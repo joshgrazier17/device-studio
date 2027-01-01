@@ -5,7 +5,7 @@ const mark =
 const js = require("esbuild").buildSync({
   entryPoints: ["studio.js"],
   bundle: true,
-  loader: { ".png": "dataurl" },
+  loader: { ".png": "dataurl", ".webp": "dataurl" },
   minify: true,
   write: false,
   target: "es2022",

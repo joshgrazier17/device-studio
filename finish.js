@@ -7,6 +7,8 @@ const choices = {
     ["Burgundy", "#733342"],
   ],
   ipad: [silver, ["Space Black", "#444447"]],
+  duo: [silver, ["Graphite", "#424449"]],
+  galaxy: [silver, ["Graphite", "#424449"], ["Ice blue", "#bacbd8"]],
 };
 export function finishes(device, layout, model, refresh) {
   const options = choices[device],

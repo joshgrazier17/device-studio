@@ -18,14 +18,19 @@ await c.connect(
     command: process.execPath,
     args: [fileURLToPath(new URL("server.mjs", import.meta.url))],
     cwd: root,
-    env: { DEVICE_STUDIO_OUTPUT: root },
+    env: {
+      DEVICE_STUDIO_OUTPUT: root,
+      ...(process.env.DEVICE_STUDIO_CHROME && {
+        DEVICE_STUDIO_CHROME: process.env.DEVICE_STUDIO_CHROME,
+      }),
+    },
   }),
 );
 try {
   console.log((await c.listTools()).tools.map((t) => t.name));
   async function call(name, args, error = false) {
     const r = await c.callTool({ name, arguments: args }, undefined, {
-      timeout: 180000,
+      timeout: process.env.DEVICE_STUDIO_CHROME ? 900000 : 180000,
     });
     const text = r.content[0].text;
     assert.equal(!!r.isError, error, text);
@@ -47,6 +52,16 @@ try {
     );
     assert(banks.every((b) => b.shots.length === 6));
   }
+  const desk = await call("list_presets", { device: "duo" });
+  assert.equal(desk.scene, "desk");
+  assert.deepEqual(desk.scenes.map((item) => item.id), ["studio", "desk"]);
+  assert.deepEqual(desk.banks.map((b) => b.bank), ["Overhead"]);
+  assert.deepEqual(desk.banks[0].shots, [
+    "Open", "Follow fold", "Close", "Cover", "Unfolded", "Set angle",
+  ]);
+  assert.match(await call("render_image", { device: "ipad", angle: 60 }, true), /hinge/);
+  assert.match(await call("render_image", { device: "duo", scene: "studio" }, true), /desk/);
+  assert.match(await call("render_image", { device: "phone", cover: "a.png" }, true), /cover/);
   const media = fileURLToPath(new URL("../home-clean.png", import.meta.url));
   const first = join(root, "A"),
     second = join(root, "B");
@@ -79,6 +94,23 @@ try {
   assert.equal(image.device, "phone");
   assert.equal(image.projectConfig, join(first, "device-studio.json"));
   assert.equal((await readFile(image.file)).toString("ascii", 1, 4), "PNG");
+  const open = await call("render_video", {
+    device: "duo",
+    projectDir: first,
+    media: screen,
+    cover: screen,
+    keyboard: false,
+    pen: true,
+    seconds: 1,
+    quality: "720",
+    fps: "30",
+    ratio: "16:9",
+    shutter: "0",
+  });
+  assert.equal(open.scene, "desk");
+  assert.equal(open.bank, "Overhead");
+  assert.match(open.file, /Duo-Dawn-Desk-Overhead-Open/);
+  assert.equal((await readFile(open.file)).toString("ascii", 4, 8), "ftyp");
   const video = await call("render_video", {
     projectDir: second,
     scope: "mix",

@@ -35,7 +35,7 @@ async function findConfig(dir) {
 
 export async function resolveProject(args, style, kind) {
   const { projectDir, ...options } = args;
-  const source = options.media ?? options.clips?.[0]?.media;
+  const source = options.media ?? options.clips?.[0]?.media ?? options.cover;
   const mediaDir = source && isAbsolute(source) ? dirname(source) : null;
   const path = await findConfig(projectDir ?? mediaDir ?? process.cwd());
   let defaults = {};
@@ -54,17 +54,44 @@ export async function resolveProject(args, style, kind) {
       );
     defaults = result.data;
   }
-  if (options.bank && options.bank !== (defaults.bank ?? "X posts"))
+  const deskOnly = (device) => device === "duo" || device === "galaxy";
+  const bankScene = (bank) => bank.trim().toLowerCase() === "overhead" ? "desk" : "studio";
+  const projectScene = defaults.scene ?? (deskOnly(defaults.device) ||
+    (defaults.bank && bankScene(defaults.bank) === "desk") ? "desk" : "studio");
+  const scene = options.scene ?? (options.bank ? bankScene(options.bank) :
+    deskOnly(options.device) ? "desk" : projectScene);
+  const device = options.device ??
+    (scene === "studio" && deskOnly(defaults.device) ? "phone" : defaults.device ?? "phone");
+  if (scene === "studio" && deskOnly(device)) throw Error("Use the desk scene for Duo and Galaxy.");
+  if (options.bank && bankScene(options.bank) !== scene)
+    throw Error("Use the Overhead bank for the desk and a Studio bank for studio.");
+  const base = scene === "desk" ? { bank: "Overhead" } : { bank: "X posts" };
+  if (scene !== projectScene || (defaults.bank && bankScene(defaults.bank) !== scene)) {
+    delete defaults.bank;
     delete defaults.shot;
-  if (options.device && options.device !== (defaults.device ?? "phone"))
+  }
+  if (options.bank && options.bank !== (defaults.bank ?? base.bank))
+    delete defaults.shot;
+  if (device !== (defaults.device ?? "phone")) {
     delete defaults.finish;
+    delete defaults.angle;
+    if (scene === "desk") delete defaults.shot;
+  }
   if (options.scope && options.scope !== "one") delete defaults.shot;
+  if (options.angle !== undefined) delete defaults.shot;
   const merged = {
-    device: "phone",
-    bank: "X posts",
+    ...base,
     ...defaults,
     ...options,
+    device,
+    scene,
     kind,
   };
+  if (merged.cover && device !== "duo") throw Error("A separate cover requires Duo.");
+  if (options.angle !== undefined && device !== "duo") throw Error("The hinge requires Duo.");
+  if (device === "duo" && merged.angle !== undefined && !merged.shot && !merged.clips &&
+      (!merged.scope || merged.scope === "one")) merged.shot = "Set angle";
+  if (options.angle !== undefined && merged.shot?.toLowerCase() !== "set angle")
+    throw Error("Use angle with the Duo Set angle shot.");
   return { options: merged, path };
 }
