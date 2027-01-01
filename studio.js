@@ -9,6 +9,7 @@ import {
   compositionFrame,
 } from "./compositions.mjs";
 import { display } from "./corners";
+import { tablet } from "./ipad-dimensions.mjs";
 import { loadHome } from "./face";
 import { macro, macroTarget, interpolate } from "./macro";
 import { Zip, ZipPassThrough } from "fflate";
@@ -369,10 +370,8 @@ function focusAt(e) {
     return;
   }
   if (aim === "zoom") {
-    if (
-      Math.abs(point[0]) > (device === "phone" ? display[0] : 2.636) / 2 ||
-      Math.abs(point[1]) > (device === "phone" ? display[1] : 1.977) / 2
-    ) {
+    const [w, h] = device === "phone" ? display : tablet.display;
+    if (Math.abs(point[0]) > w / 2 || Math.abs(point[1]) > h / 2) {
       $("targetHelp").textContent = "Click inside the screen.";
       return;
     }

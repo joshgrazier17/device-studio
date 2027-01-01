@@ -1,6 +1,9 @@
 import { display, cornerSample, cornerFor, cornerShader } from "./corners";
 import { emitters } from "./macro";
 import { alloy, room, shell, cover } from "./materials";
+import { tablet, glassZ } from "./ipad-dimensions.mjs";
+import { tabletBody, tabletFace } from "./ipad-geometry.mjs";
+import { tabletGlass, tabletMetal } from "./ipad-material";
 import { cameras } from "./rear";
 import { cyclorama } from "./studio-light";
 import { phoneDetails } from "./phone";
@@ -102,28 +105,8 @@ export function studio(canvas, phone = false, sharedRenderer) {
   const lighting = { value: 0 },
     sweep = { value: 0 },
     backdrop = cyclorama(scene);
-  const metal = phone
-    ? alloy({ lighting, sweep, finish: { value: new T.Color() } })
-    : new T.ShaderMaterial({
-        uniforms: { lighting, sweep, finish: { value: new T.Color() } },
-        vertexShader: `varying vec3 n;varying vec3 p;void main(){n=normalMatrix*normal;p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-        fragmentShader: `uniform float lighting,sweep;uniform vec3 finish;varying vec3 n;varying vec3 p;void main(){
- vec3 d=normalize(n);
- float s=dot(d,vec3(.57,.84,.42))+.19*p.y+.09*p.x+sweep;
- float a=dot(d,vec3(-.63,.55,.54))+.18*p.x-.13*p.y-.75*sweep;
- float soft=exp(-pow(abs(s-.36)*3.1,2.));
- float strip=exp(-pow(abs(s-.63)*9.,2.))+.78*exp(-pow(abs(a+.48)*10.,2.));
- float grain=fract(sin(dot(floor(p.xy*2100.+p.z*1727.),vec2(12.9898,78.233)))*43758.5453)-.5;
- vec3 source=lighting==3.?vec3(.43,.73,1.):lighting==2.?vec3(1.,.78,.52):lighting==1.?vec3(1.,.93,.88):vec3(.96,.98,1.);
- float base=lighting==1.?.48:.68;
- vec3 c=finish*(base+.21*soft+.12*sin(s*6.)+.04*grain)*mix(vec3(1.),source,.46);
- vec3 bounce=mix(vec3(1.),finish,.68);
- c+=source*bounce*(.11*soft+strip*(lighting==1.?.53:.33)+.19*pow(1.-abs(d.z),12.)*soft);
- c+=source*.17*pow(strip*.75,4.);
- float rim=pow(1.-abs(d.z),4.);
- c+=source*(.052+.26*rim)*exp(-pow(abs(a-.37)*5.,2.));
- c=min(c,vec3(.78))+.22*(1.-exp(-max(c-.78,vec3(0.))*4.54));gl_FragColor=vec4(c,1.);}`,
-      });
+  const uniforms = { lighting, sweep, finish: { value: new T.Color() } };
+  const metal = phone ? alloy(uniforms) : tabletMetal(uniforms);
   const black = new T.MeshBasicMaterial({ color: 0x08090b });
   function mesh(geo, mat, x, y, z, parent = body) {
     const m = new T.Mesh(geo, mat);
@@ -215,11 +198,10 @@ export function studio(canvas, phone = false, sharedRenderer) {
       0,
     );
   } else {
-    panel(2.804, 2.143, 0.137, -0.04, metal, 0.034, 0.006);
-    panel(2.798, 2.137, 0.135, 0.0001, black, 0.003, 0.002);
+    mesh(tabletBody(), metal, 0, 0, 0);
   }
-  const [w, h] = phone ? display : [2.636, 1.977];
-  const radius = phone ? cornerFor(w) : 0.06;
+  const [w, h] = phone ? display : tablet.display;
+  const radius = phone ? cornerFor(w) : tablet.radius;
   const gloss = { value: 0.1 };
   const screen = new T.ShaderMaterial({
     uniforms: {
@@ -234,32 +216,20 @@ export function studio(canvas, phone = false, sharedRenderer) {
     },
     vertexShader: `varying vec3 bx,by;varying vec2 uv0;varying vec3 pos;varying vec3 norm;void main(){
  bx=normalMatrix[0];by=normalMatrix[1];uv0=position.xy/vec2(${w},${h});vec4 v=modelViewMatrix*vec4(position,1.);pos=v.xyz;norm=normalMatrix*normal;gl_Position=projectionMatrix*v;}`,
-    fragmentShader: `${phone ? room : ""} varying vec3 bx,by; uniform sampler2D tex;uniform vec2 scale;uniform bool portrait,fit;uniform float gloss;${phone ? "" : "uniform float lighting,sweep;"}varying vec2 uv0;varying vec3 pos,norm;
+    fragmentShader: `${room} varying vec3 bx,by; uniform sampler2D tex;uniform vec2 scale;uniform bool portrait,fit;uniform float gloss;varying vec2 uv0;varying vec3 pos,norm;
  ${phone ? emitters + cornerShader : ""}
  void main(){vec2 p=abs(uv0)*vec2(${w},${h})-vec2(${w / 2},${h / 2})+${radius};
- float edge=${phone ? "cornerLength(p)" : "length(max(p,0.))"}-${radius};
+ float edge=${phone ? "cornerLength(p)" : "pow(dot(pow(max(p,0.),vec2(2.34)),vec2(1.)),1./2.34)"}-${radius};
  vec2 st=(portrait?vec2(uv0.y,-uv0.x):uv0)*scale+.5;
  vec3 col=texture2D(tex,st).rgb;
  if(fit && any(greaterThan(abs(st-.5),vec2(.5))))col=vec3(.01);
  ${phone ? "col=displayLight(col,(uv0+.5)*vec2(2622.,1206.),st);" : ""}
  col=mix(col,vec3(.021,.023,.032),smoothstep(-fwidth(edge)-.0001,.0001,edge));
- ${
-   phone
-     ? cover
-     : `vec3 ray=reflect(normalize(pos),normalize(norm));float a=ray.x-.53*ray.y+sweep;
- float shine=.06+.62*smoothstep(.35,.95,-a)+.32*exp(-pow(abs(a-.62)*9.,2.))+.28*smoothstep(.63,.65,-a);
- vec3 tint=vec3(.92,.96,1.);
- if(lighting==1.){shine=.04+.87*exp(-pow(abs(a+.68)*8.,2.))+.45*exp(-pow(abs(a-.9)*14.,2.));tint=vec3(1.,.94,.88);}
- if(lighting==2.){shine=.08+.9*smoothstep(.25,.92,ray.y-.52*ray.x);tint=vec3(1.,.78,.51);}
- if(lighting==3.){shine=.06+.8*pow(1.-abs(dot(normalize(pos),normalize(norm))),2.)+.54*exp(-pow(abs(a-.7)*6.,2.));tint=vec3(.42,.72,1.);}
- float fresnel=pow(1.-abs(dot(normalize(pos),normalize(norm))),3.);
- shine+=fresnel*1.65+.34*smoothstep(.17,.18,a)*(1.-smoothstep(.18,.38,a));
- gl_FragColor=vec4(mix(col,tint,gloss*shine),1.);`
- }}`,
+ ${phone ? cover : tabletGlass}}`,
   });
   const glass = phone
     ? phonePanel(2.972, 1.41, 0.0052, screen)
-    : panel(2.812, 2.138, 0.135, 0.0052, screen);
+    : mesh(tabletFace(), screen, 0, 0, glassZ);
   if (phone)
     phoneDetails({
       mesh,
@@ -268,54 +238,6 @@ export function studio(canvas, phone = false, sharedRenderer) {
       metal,
       polymer: alloy(metal.uniforms, 3),
     });
-  else {
-    for (const [r, color] of [
-      [0.019, 0x080910],
-      [0.014, 0x242330],
-      [0.01, 0x080c18],
-      [0.005, 0x172744],
-    ])
-      mesh(
-        new T.CircleGeometry(r, 32),
-        new T.MeshBasicMaterial({ color }),
-        0,
-        1.025,
-        0.006 + (0.02 - r) * 0.02,
-      );
-    for (const side of [-1, 1]) {
-      for (const top of [-1, 1])
-        for (let j = 0; j < 12; j++) {
-          const hole = mesh(
-            new T.CircleGeometry(0.0065, 16),
-            black,
-            1.4082 * side,
-            top * (0.49 + 0.026 * j),
-            -0.021,
-          );
-          hole.rotation.y = (side * Math.PI) / 2;
-        }
-      for (const y of [-0.865, 0.865])
-        mesh(
-          new T.BoxGeometry(0.001, 0.012, 0.033),
-          black,
-          side * 1.4082,
-          y,
-          -0.023,
-        );
-    }
-    const port = panel(0.1, 0.029, 0.014, 0, black);
-    port.rotation.y = Math.PI / 2;
-    port.rotation.z = Math.PI / 2;
-    port.position.set(1.4083, 0, -0.021);
-    for (const x of [-1.2147, -1.0941]) {
-      const volume = panel(0.097, 0.019, 0.0095, 0, metal, 0.004, 0.002);
-      volume.rotation.x = -Math.PI / 2;
-      volume.position.set(x, 1.0775, -0.021);
-    }
-    const power = panel(0.119, 0.019, 0.0095, 0, metal, 0.004, 0.002);
-    power.rotation.set(0, -Math.PI / 2, Math.PI / 2);
-    power.position.set(-1.408, 0.878, -0.021);
-  }
   cameras({ mesh, panel, metal, black, phone });
   const shadow = mesh(
     new T.PlaneGeometry(4.6, 1),
@@ -358,7 +280,7 @@ export function studio(canvas, phone = false, sharedRenderer) {
         ? new T.VideoTexture(media)
         : new T.Texture(media);
       t.needsUpdate = true;
-      t.anisotropy = 4;
+      t.anisotropy = phone ? 4 : 8;
       u.tex.value = t;
       ar =
         (media.videoWidth || media.width) / (media.videoHeight || media.height);

@@ -36,11 +36,13 @@ Save setup stores device and bank settings locally. Keep your original files. Im
 
 ## Build
 
-Install Node.js, then run npm ci and npm run build. The build produces Device Studio.html plus an identical iPad Studio.html for older links. Run npm test for the cut timing checks.
+Install Node.js, then run npm ci and npm run build. The build produces Device Studio.html plus an identical iPad Studio.html for older links. Run `npm test` to check cut timing, looping compositions and the iPad geometry.
 
 ## Teasers and backdrops
 
 Glimpse moves across small areas of the screen. Use Pick zoom target to centre the six shots on one detail. Hardware uses the camera glass, rim, display corner, buttons, flash and camera shoulder. Both banks start with blur enabled and halation at zero. Set the duration to 1s and export all six shots for a quick teaser.
+
+The 13-inch iPad Pro uses a contoured metal frame, recessed controls, speaker openings and a USB-C port. Use **Pick focus point** to focus on the screen or a physical edge. Set **Glare** to zero to remove reflections from the display.
 
 In Lighting, enter a six-digit hex colour with or without #. Three-digit shorthand applies on Enter or when leaving the field. A valid entry selects Solid colour and is stored with the current bank by Save setup.
 
