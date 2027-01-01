@@ -18,6 +18,7 @@ Use the connected `device_studio` MCP. Work locally and return the finished file
 
 - **Usual X / Twitter post** — silver iPhone (`phone`, `Silver`), Portrait, `X posts` → `Straight on`, 4:5, #F5F5F3, zero blur and halation. Keep the whole phone visible and the subtle float. Use 9:16 for full-screen vertical or Reels.
 - **Still** — `render_image` with `Stills` → `Full frame` or a matching crop. Use `render_video` with Stills for a moving screen in a fixed device.
+- **Glass** — Set `glare: 0` for a reflection-free screen. This matches the editor’s Glare setting (0–55%). Leave it out to keep the bank’s lighting.
 - **Teaser** — `Glimpse` for close screen details or `Hardware` for lenses and edges. Start with blur 85 and halation 0. For a quick montage use `scope: "mix"`, total whole `seconds` and `pace: "2.5"`. Keep a few details legible. Omit global shot and speed on a mix.
 
 ## Export and verify

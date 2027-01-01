@@ -72,6 +72,7 @@ try {
       device: "ipad",
       bank: "Hardware",
       shot: "unused for a mix",
+      glare: 0,
     }),
   );
   const image = await call("render_image", { media: screen });
@@ -79,6 +80,17 @@ try {
   assert.equal(image.device, "phone");
   assert.equal(image.projectConfig, join(first, "device-studio.json"));
   assert.equal((await readFile(image.file)).toString("ascii", 1, 4), "PNG");
+  const tablet = { projectDir: second, bank: "Stills", shot: "Full frame" };
+  const clear = await call("render_image", tablet);
+  const reflected = await call("render_image", { ...tablet, glare: 55 });
+  assert.equal(clear.device, "ipad");
+  assert.ok(
+    !(await readFile(clear.file)).equals(await readFile(reflected.file)),
+  );
+  assert.match(
+    await call("render_image", { ...tablet, glare: 56 }, true),
+    /55/,
+  );
   const video = await call("render_video", {
     projectDir: second,
     scope: "mix",

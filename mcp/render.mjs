@@ -66,6 +66,7 @@ function configure(o) {
   set(el("speed"), o.speed);
   set(el("seek"), o.frame ?? 0);
   set(el("backdropHex"), o.background);
+  set(el("lights").querySelector('[aria-label="Glare"]'), o.glare);
   set(el("halation").querySelector("input"), o.halation);
   set(el("dof").querySelector("input"), o.blur);
 }
