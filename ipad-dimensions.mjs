@@ -4,6 +4,7 @@ export const halfWidth = 140.8;
 export const halfHeight = 107.75;
 export const glassZ = 0.0052;
 export const depth = 5.12;
+export const shoulder = 15.25;
 export const buttonZ = -2.59;
 export const volumeKeys = [-116.3, -104.24];
 export const buttonRise = 0.41;

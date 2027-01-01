@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import * as T from "three";
 import { tablet, mm, glassZ, buttonZ } from "./ipad-dimensions.mjs";
+import { devices } from "./scenes/catalog.mjs";
 import { tabletBody, tabletFace } from "./ipad-geometry.mjs";
 
 const body = new T.Mesh(tabletBody());
@@ -45,6 +46,10 @@ near(hit(glass, [0, 0, 2], [0, 0, -1]).z, glassZ);
 near(hit(body, [0, 0, -2], [0, 0, 1]).z, tablet.back);
 const z = glassZ + buttonZ * mm;
 const [x, y] = tablet.half;
+const { width, height, depth, unit } = devices.ipad;
+near(height / unit, 2 * x);
+near(width / unit, 2 * y);
+near(depth / unit, glassZ - tablet.back);
 const [keyX, keyY, keyZ] = tablet.volume;
 near(hit(body, [keyX, 2, keyZ], [0, -1, 0]).y, keyY);
 near(hit(body, [-1.0424, 2, z], [0, -1, 0]).y, keyY);

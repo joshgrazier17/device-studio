@@ -1,6 +1,6 @@
 ---
 name: device-studio
-description: Use Device Studio (Frame) to turn local screenshots or screen recordings into iPhone and iPad mockups, social clips, stills, or cropped product teasers. Use for “our usual X mockup”, “put this video on a phone”, and requests to improve Device Studio itself. Skip unrelated UI implementation and general video editing.
+description: Use Device Studio (Frame) for iPhone, iPad, Galaxy and folding Duo mockups, overhead desk scenes, social clips, stills and cropped product teasers from local screenshots or screen recordings. Use for “our usual X mockup”, “put this video on a phone”, and requests to improve Device Studio itself. Skip unrelated UI implementation and general video editing.
 ---
 
 # Device Studio
@@ -10,12 +10,14 @@ Use the connected `device_studio` MCP. Work locally and return the finished file
 ## Choose the setup
 
 - Use the user's request first, then the nearest `device-studio.json` in the active project, then the defaults below. Pass the absolute `projectDir` even if media is in Downloads. Look up the file from there up to the Git root. Leave configured fields alone unless the request changes them. Never copy project-specific styling to another project.
-- Run `list_presets` for the target device. Use current bank, shot and finish names and the live tool schemas. If a recipe has changed, choose its current equivalent and check the result.
+- Run `list_presets` for the target scene and device. Use current bank, shot and finish names and the live tool schemas. If a recipe has changed, choose its current equivalent and check the result.
 - Use absolute local paths for PNG, JPEG, WebP, MP4, MOV or WebM. Inspect the source dimensions and duration first. Match the screen orientation to the recording and the output ratio to the requested format. Prefer Fill if nothing important gets cropped, otherwise Fit. Use the demo only if intended.
 - If the tools are missing, check the local `device_studio` connection. A cloud agent needs access to the renderer and files. Do not upload private media to work around missing access.
 
 ## Starting points
 
+- **Overhead desk** — use `scene: "desk"`, `bank: "Overhead"` and `phone`, `ipad`, `galaxy` or `duo`. Use `keyboard` and `pen` for separate prop choices. For a clean oak surface, turn both off. Choose `scene: "studio"` for the original preset libraries on phone and iPad.
+- **Duo** — use Portrait for a vertical hinge. Choose Open for a fixed overhead opening or Follow fold to keep the device centred. Other shots include Close, Cover, Unfolded and Set angle (0–180°). Pass an optional absolute PNG, JPEG or WebP path in `cover`. Otherwise the same image or video appears outside and inside. Check both crops and the moving hinge. Use the 466 × 678 and 951 × 669 screen proportions for separate inputs.
 - **Usual X / Twitter post** — silver iPhone (`phone`, `Silver`), Portrait, `X posts` → `Straight on`, 4:5, #F5F5F3, zero blur and halation. Keep the whole phone visible and the subtle float. Use 9:16 for full-screen vertical or Reels.
 - **Still** — `render_image` with `Stills` → `Full frame` or a matching crop. Use `render_video` with Stills for a moving screen in a fixed device.
 - **Glass** — Set `glare: 0` for a reflection-free screen. This matches the editor’s Glare setting (0–55%). Leave it out to keep the bank’s lighting.
@@ -29,4 +31,4 @@ Use the connected `device_studio` MCP. Work locally and return the finished file
 
 ## Change Device Studio itself
 
-When the user asks to improve the tool, resolve the real path of this skill folder. The source checkout is two directories above it. Confirm it contains `studio.js` and `mcp/server.mjs` before editing. Keep changes in that checkout. For new render options, update the editor, MCP tools and this shared workflow together where relevant. Check the build, the affected recipes and `npm run test:mcp`. Leave commits, pushes and releases to explicit requests.
+When the user asks to improve the tool, resolve the real path of this skill folder. The source checkout is two directories above it. Confirm it contains `studio.js` and `mcp/server.mjs` before editing. Keep changes in that checkout. For new render options, update the editor, MCP tools and this shared workflow together where relevant. Check the build, the affected recipes and `npm run test:mcp`. Run `npm run test:scenes` for scene changes. Leave commits, pushes and releases to explicit requests.

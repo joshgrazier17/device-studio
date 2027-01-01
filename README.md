@@ -4,6 +4,18 @@ Open Device Studio.html in desktop Chrome. Everything runs locally. No account, 
 
 Use the sun, monitor or moon in the header to choose Light, System or Dark. Frame follows your system by default and remembers overrides in this browser. Appearance only changes the editor. Use Lighting to set the backdrop in your export.
 
+## Place a device in a scene
+
+Select **Studio** for the original shot library and backdrops. Select **Dawn Desk** for an overhead shot on oak. Choose the iPhone, Galaxy, Duo or iPad in the header. Choosing Duo or Galaxy in Studio takes you to the desk automatically.
+
+1. Add your screenshot or screen recording. Choose Fill, Fit or Stretch. Toggle the keyboard and pen separately.
+2. Pick a shot and press Play. The camera looks straight down. Drag to pan or scroll to zoom. Adjust the Start and End positions for a custom move.
+3. For Duo, leave **Portrait** selected to keep the hinge vertical. **Open** locks the camera in place. **Follow fold** keeps the phone centred as it opens. **Close** reverses the action. Use **Cover**, **Unfolded** or **Set angle** for a stationary device. The hinge slider goes from closed at 0° to flat at 180°.
+4. Under Screen, choose **Add cover image** for a separate outside still. Removing it restores the shared source. For a precise fit, use 466 × 678 for the cover and 951 × 669 for the inside, or multiples of those sizes.
+5. Use **Save PNG** at the playhead or **Export video** for an MP4. To recreate the 2.4-second opening, set 3 seconds and 1.25× speed at 30 fps. **Save setup** remembers the scene, props, hinge angle and device framing on this browser. Re-add media after reopening.
+
+The [scene catalogue](scenes/catalog.mjs) holds device dimensions, supported combinations, shot names and initial layouts. See [the scene notes](scenes/README.md) for the rendering and test workflow.
+
 ## Open on a Mac
 
 With Node, Chrome and dependencies installed, run `npm run install:mac` once in this checkout. Open **Device Studio** from Spotlight or your personal Applications folder. It checks the build and opens the local editor in a dedicated Chrome window. The launcher points to this folder, so keep it in place. Existing windows keep their current timeline. Finish your work before reopening to see a new build.
@@ -36,7 +48,7 @@ Save setup stores device and bank settings locally. Keep your original files. Im
 
 ## Build
 
-Install Node.js, then run npm ci and npm run build. The build produces Device Studio.html plus an identical iPad Studio.html for older links. Run `npm test` to check cut timing, looping compositions and the iPad geometry.
+Install Node.js, then run npm ci and npm run build. The build produces Device Studio.html plus an identical iPad Studio.html for older links. Run `npm test` to check cut timing, looping compositions, iPad geometry and scene framing.
 
 ## Teasers and backdrops
 

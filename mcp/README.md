@@ -50,11 +50,38 @@ Restart the client if tools are missing. Keep the studio folder in place. Run `n
 
 ## Tools
 
-- `list_presets` lists banks, shot names and finishes for `phone` or `ipad`.
+- `list_presets` lists scenes, banks, shot names and finishes for the selected scene and device.
 - `render_image` saves a PNG at a chosen shot position from 0 to 1. The default is halfway.
 - `render_video` saves an MP4. With `scope: one`, seconds is the base duration divided by speed for playback. With `all` it applies to each of six shots. With `mix` it sets the total runtime. Use 720p for quick drafts. Long or 4K jobs may need a longer client timeout. The server waits up to 15 minutes for a download.
 
-The default bank is X posts. Omit media for a demo screen. Use PNG, JPEG, WebP or a Chrome-compatible local MP4, MOV or WebM. Input audio is omitted. Choose score for generated music. Only connect trusted clients as the server can read local media and create files.
+The Studio default bank is X posts. The desk uses Overhead. Omit media for a demo screen. Use PNG, JPEG, WebP or a Chrome-compatible local MP4, MOV or WebM. Input audio is omitted. Choose score for generated music. Only connect trusted clients as the server can read local media and create files.
+
+## Render on the desk
+
+Call `list_presets` with `scene: "desk"` and one of `phone`, `ipad`, `galaxy` or `duo`. Duo and Galaxy select the desk automatically. Use `scene: "studio"` with iPhone or iPad for the original libraries. A minimal `render_video` request for an opening with separate screens follows.
+
+```json
+{
+  "projectDir": "/absolute/project",
+  "scene": "desk",
+  "device": "duo",
+  "bank": "Overhead",
+  "shot": "Open",
+  "media": "/absolute/project/inside.mp4",
+  "cover": "/absolute/project/cover.png",
+  "keyboard": true,
+  "pen": false,
+  "ratio": "16:9",
+  "orientation": "Portrait",
+  "seconds": 3,
+  "fps": "30",
+  "sound": "off"
+}
+```
+
+Use `angle` with `Set angle` for an integer from 0° (closed) to 180° (flat). With no shot specified, an explicit angle selects this shot. The optional cover is a PNG, JPEG or WebP. Both displays use `media` when you omit it. The shot stays overhead throughout. The `background` field applies only to Studio.
+
+To use a managed Chromium installation, set `DEVICE_STUDIO_CHROME` to the executable path on the renderer. The offline browser intercepts the exact local editor URL in memory. It starts no HTTP server. This mode allows up to one hour for software rendering. Set the client timeout accordingly. Standard installations keep desktop Chrome and the local file URL.
 
 ## Project styles
 
@@ -74,7 +101,9 @@ Optionally place a device-studio.json at the root of any project or inside a sub
 
 The nearest file wins. The server starts at the explicit projectDir, otherwise at the source media folder, otherwise at its working directory. It stops at the Git root. Pass an absolute projectDir when the recording lives outside the project or your client launches elsewhere. Each call reads the settings again and returns the config path when used.
 
-Supported keys include the example fields plus orientation, blur, glare and fit. For stills and video, `glare` controls screen reflections from 0 to 55 percent. Use `0` for a clear screen or leave it out to keep the bank setting. Explicit request settings override defaults. Changing banks clears the default shot, changing devices clears the default finish, and multi-shot exports ignore the default shot. A project file cannot set input or output paths.
+Supported keys include the example fields plus scene, keyboard, pen, angle, orientation, blur, glare and fit. For stills and video, `glare` controls screen reflections from 0 to 55 percent. Use `0` for a clear screen or leave it out to keep the bank setting.
+
+Explicit request settings override defaults. Changing scenes clears the previous bank and shot. Changing banks clears the default shot, changing devices clears the default finish, and multi-shot exports ignore the default shot. A project file cannot set input or output paths, including a cover image.
 
 For Claude Code, run this from the studio checkout to register for your user account.
 

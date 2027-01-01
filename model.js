@@ -7,6 +7,7 @@ import { tabletGlass, tabletMetal } from "./ipad-material";
 import { cameras } from "./rear";
 import { cyclorama } from "./studio-light";
 import { phoneDetails } from "./phone";
+import { table } from "./scenes/table";
 import { optics } from "./optics";
 import * as T from "three";
 export function wallpaper() {
@@ -104,7 +105,8 @@ export function studio(canvas, phone = false, sharedRenderer) {
   rig.add(body);
   const lighting = { value: 0 },
     sweep = { value: 0 },
-    backdrop = cyclorama(scene);
+    backdrop = cyclorama(scene),
+    place = table(scene);
   const uniforms = { lighting, sweep, finish: { value: new T.Color() } };
   const metal = phone ? alloy(uniforms) : tabletMetal(uniforms);
   const black = new T.MeshBasicMaterial({ color: 0x08090b });
@@ -301,13 +303,14 @@ export function studio(canvas, phone = false, sharedRenderer) {
         trackFocus = false,
         lightMotion = 0,
         fov = 27,
+        desk = null,
       } = {},
     ) {
       lighting.value = style;
       const aspect = canvas.width / canvas.height;
       camera.aspect = aspect;
       camera.fov = fov;
-      backdrop(stage, phase, aspect);
+      backdrop(desk ? 0 : stage, phase, aspect);
       sweep.value = (phase - 0.5) * lightMotion * 0.018;
       u.oled.value.set((fx?.pixels ?? 0) / 100, (fx?.diffusion ?? 0) / 100);
       camera.position.z =
@@ -343,13 +346,15 @@ export function studio(canvas, phone = false, sharedRenderer) {
       );
       shadow.material.uniforms.strength.value = shade / 100;
       shadow.scale.x = portrait ? short / long : 1;
+      shadow.visible = !desk;
+      place(desk, camera, rig, portrait, zoom, x, y, shade);
       const ratio = (portrait ? h / w : w / h) / ar;
       const bound = [Math.min, Math.max, () => 1][fit];
       u.scale.value.set(bound(1, ratio), bound(1, 1 / ratio));
       u.fit.value = fit === 1;
       u.portrait.value = portrait;
       gloss.value = light / 100;
-      if (phone && fx && !fx.picked && !fx.mode && !anchor && zoom > 125) {
+      if (!desk && phone && fx && !fx.picked && !fx.mode && !anchor && zoom > 125) {
         const center = lens.center();
         if (center) fx = { ...fx, point: center };
       }

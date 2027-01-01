@@ -20,18 +20,31 @@ import { randomMix } from "./mix.mjs";
 import { closeups, demoCanvas } from "./phone";
 import { banks } from "./banks";
 import { studio, wallpaper } from "./model";
+import { devices, layoutKey, scenes, sessionKey, supportedScene, tabletop } from "./scenes/catalog.mjs";
+import { hinge } from "./scenes/motion.mjs";
+import { handset } from "./scenes/handset";
+import { loadDesk } from "./scenes/table";
+import { scenePicker, coverPicker } from "./scenes/controls";
 import {
   Output,
   Mp4OutputFormat,
   BufferTarget,
   CanvasSource,
 } from "mediabunny";
-banks.push(launch, macro, social, stills, ...teasers);
+banks.push(launch, macro, social, stills, ...teasers, tabletop);
+let sceneId = "studio";
+const onDesk = () => sceneId === "desk";
+const lastDevice = { studio: "phone" };
+const deskSetup = { ...scenes.desk.defaults };
+let deskMaps;
 const isTeaser = () => banks[active].teaser;
 const composed = () => banks[active] === social || banks[active] === stills;
 const bankButtons = [];
 const isMacro = () => banks[active] === macro;
 const $ = (id) => document.getElementById(id);
+// An offline MCP request still uses the same controls and export path.
+// It has no live viewer to populate with previews or autoplay.
+const renderOnly = window.deviceStudioRenderOnly === true;
 const view = $("view"),
   models = { ipad: studio(view) },
   wall = wallpaper(),
@@ -50,42 +63,86 @@ const layouts = {
   phone: { ratio: "9", orientation: 1, active: 4 },
 };
 const sessions = {};
-const slot = (i) => (device === "ipad" ? i : "phone" + i);
+const slot = (i) => sessionKey(sceneId, device, i);
 const demo = () =>
-  device === "phone"
+  device === "phone" || device === "galaxy"
     ? $("orientation").selectedIndex === 1
       ? phoneWall
       : wideWall
     : wall;
 function rememberLayout() {
-  layouts[device] = {
-    ...layouts[device],
+  const key = layoutKey(sceneId, device);
+  lastDevice[sceneId] = device;
+  layouts[key] = {
+    ...layouts[key],
     ratio: $("ratio").value,
     orientation: $("orientation").selectedIndex,
     active,
   };
 }
-function switchDevice(id, initial = false) {
+const paintScenes = scenePicker((scene) => {
+  if (scene !== sceneId)
+    switchDevice(lastDevice[scene] ?? device, false, scene);
+});
+const cover = coverPicker((picture) => {
+  if (device !== "duo") return;
+  model.cover(picture);
+  refreshCards();
+});
+function switchDevice(id, initial = false, requested = sceneId) {
   pause();
   if (!initial) {
     capture();
     rememberLayout();
     model.release();
   }
+  sceneId = supportedScene(requested, id);
+  const environment = scenes[sceneId];
   device = $("device").value = id;
+  lastDevice[sceneId] = device;
+  paintScenes(sceneId);
+  const desk = onDesk();
+  $("studioBanks").hidden = desk;
+  $("deskBanks").hidden = $("deskControls").hidden = !desk;
+  $("backdropControls").hidden = desk;
+  $("groupTitle").textContent = desk ? "Camera" : "Compositions";
+  $("coverControl").hidden = device !== "duo";
+  $("pen").checked = deskSetup.pen;
+  $("keyboard").checked = deskSetup.keyboard;
+  foldAngle.set(deskSetup.angle);
+  document.querySelector(".hint").textContent = desk
+    ? "Drag to frame · Scroll to zoom · Camera locked overhead"
+    : "Drag to rotate · Scroll to zoom";
+  for (const { input } of sliders.slice(0, 3)) input.parentElement.hidden = desk;
+  fov.input.min = desk ? 10 : 18;
+  // The lifted cover is 82 mm above the hinge at the midpoint. Even at
+  // maximum zoom the virtual lens must stay above that envelope.
+  fov.input.max = id === "duo" ? 26 : 48;
   const phone = id === "phone";
-  model = models[id] ??= studio(view, phone, models.ipad.renderer);
-  bankButtons[banks.indexOf(macro)].hidden = $("oledPanel").hidden = !phone;
-  const layout = layouts[id];
+  model = models[id] ??= scenes.studio.devices.includes(id)
+    ? studio(view, phone, models.ipad.renderer)
+    : handset(id, models.ipad.renderer);
+  bankButtons[banks.indexOf(macro)].hidden = $("oledPanel").hidden = !phone || desk;
+  const key = layoutKey(sceneId, id);
+  const layout = layouts[key] ??= {
+    ...environment.layout(id),
+    active: banks.indexOf(environment.bank),
+  };
+  if (desk) layout.active = banks.indexOf(environment.bank);
   finishes(id, layout, model, refreshCards);
   $("ratio").value = layout.ratio;
   $("orientation").selectedIndex = layout.orientation;
   model.source(clips.current()?.clip.media || mediaSource || demo());
+  model.cover?.(cover());
   changeBank(layout.active, true);
   if (!mediaSource && !clips.current())
     $("thumb").src = demo().toDataURL("image/jpeg", 0.7);
 }
 $("device").onchange = () => switchDevice($("device").value);
+for (const id of ["pen", "keyboard"]) $(id).onchange = () => {
+  deskSetup[id] = $(id).checked;
+  refreshCards();
+};
 
 let index = 0,
   end = 0,
@@ -212,6 +269,11 @@ const sliders = [
     go(composed() ? t : end);
   }),
 );
+const foldAngle = slider("hinge", "Hinge", 0, 180, "°", deskSetup.angle, (value) => {
+  deskSetup.angle = value;
+  draw();
+});
+foldAngle.input.onchange = refreshCards;
 const drift = slider("drift", "Drift", 0, 200, "%", 100, (v) => {
   shot()[4] = v;
   draw();
@@ -308,6 +370,7 @@ function aiming(on) {
     ? "Click a point on the device to keep it sharp."
     : fx.mode
       ? "Keep a circular area sharp at any angle."
+      : onDesk() ? "Pick a focus point or use Spot for a level shot."
       : "Tilt the device for a stronger depth effect.";
 }
 function restoreLens(saved) {
@@ -413,6 +476,10 @@ $("targetReset").onclick = () => {
 };
 function sceneSettings(i, phase, zoom) {
   return {
+    desk: onDesk() ? {
+      ...deskSetup, device, maps: deskMaps, fov: +fov.input.value,
+      fold: device === "duo" ? hinge(i, phase, deskSetup.angle) : null,
+    } : null,
     stage: +$("stage").value,
     phase: lightingPhase(banks[active], edits[i], phase),
     trackFocus: isTeaser(),
@@ -453,20 +520,21 @@ function frame(p) {
     $("ease").value === "Cruise" ? 0.7 * p + 0.3 * p * p * (3 - 2 * p) : p;
   return interpolate(shot()[1], shot()[2], f, isMacro());
 }
-function draw() {
+function draw(stillExport = false) {
   const picking = aim === "zoom";
   const params = picking ? [0, 0, 0, 100, 0, 0] : frame(t);
-  model.draw(
-    params,
-    $("orientation").selectedIndex === 1,
-    fit,
-    bg,
-    +glare.input.value,
-    +shadow.input.value,
-    bypass || picking ? null : fx,
-    +$("lighting").value,
-    picking ? {} : sceneSettings(index, t, params[3]),
-  );
+  if (!renderOnly || busy || stillExport === true)
+    model.draw(
+      params,
+      $("orientation").selectedIndex === 1,
+      fit,
+      bg,
+      +glare.input.value,
+      +shadow.input.value,
+      bypass || picking ? null : fx,
+      +$("lighting").value,
+      picking ? {} : sceneSettings(index, t, params[3]),
+    );
   seek.value = t;
   fill(seek);
   $("time").textContent =
@@ -479,7 +547,7 @@ function size(h, ratio = $("ratio").value) {
     : [Math.round((h * a) / 2) * 2, h];
 }
 function resize() {
-  if (busy) return;
+  if (busy || renderOnly) return;
   const [w, h] = size(1080),
     box = view.parentElement;
   const s = Math.min(box.clientWidth / w, box.clientHeight / h);
@@ -491,6 +559,7 @@ function resize() {
 function sync() {
   $("bankTitle").textContent = banks[active].name;
   $("shotTitle").textContent = shot()[0];
+  $("hinge").hidden = device !== "duo" || index !== 5;
   timing();
   sliders.forEach((s, i) => s.set(pose()[i]));
   select("ends", end);
@@ -666,6 +735,12 @@ function set(i, v) {
 }
 view.onpointermove = (e) => {
   if (!drag) return;
+  if (onDesk()) {
+    set(4, drag[6] + (e.clientX - drag[0]) * 100 / view.clientWidth);
+    set(5, drag[7] - (e.clientY - drag[1]) * 100 / view.clientHeight);
+    draw();
+    return;
+  }
   set(0, drag[2] + (e.clientX - drag[0]) * 0.24);
   set(1, drag[3] + (e.clientY - drag[1]) * 0.24);
   draw();
@@ -753,7 +828,8 @@ function save(blob, ext) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download =
-    (device === "phone" ? "iPhone-18-Pro-" : "iPad-") +
+    (device === "phone" ? "iPhone-18-Pro-" : device === "ipad" ? "iPad-" : devices[device].title + "-") +
+    (onDesk() ? "Dawn-Desk-" : "") +
     banks[active].name +
     (ext !== "png" && scope.value !== "one"
       ? scope.value === "clips"
@@ -779,7 +855,7 @@ $("save").onclick = async () => {
     model.update();
   }
   model.renderer.setSize(...size(2160), false);
-  draw();
+  draw(true);
   view.toBlob((blob) => save(blob, "png"));
   resize();
 };
@@ -1286,32 +1362,39 @@ function capture() {
   };
 }
 function refreshCards() {
-  const [w, h] = composed() || isTeaser() ? size(180) : [320, 180];
-  model.renderer.setSize(w, h, false);
+  const [w, h] = composed() || isTeaser() || onDesk() ? size(180) : [320, 180];
+  if (!renderOnly) model.renderer.setSize(w, h, false);
   $("shots").replaceChildren();
   edits.forEach(([name, first, last], i) => {
-    const params = composed()
-      ? compositionFrame(banks[active], edits[i], i, 0.22)
-      : interpolate(first, last, 0.22, isMacro());
-    model.draw(
-      params,
-      $("orientation").selectedIndex === 1,
-      fit,
-      bg,
-      +glare.input.value,
-      +shadow.input.value,
-      fx,
-      +$("lighting").value,
-      sceneSettings(i, 0.22, params[3]),
-    );
     const btn = document.createElement("button");
-    btn.innerHTML = '<img alt="" src="' + view.toDataURL() + '">' + name;
-    btn.firstElementChild.style.background = bg;
+    btn.textContent = name;
+    if (!renderOnly) {
+      const progress = device === "duo" && i < 3 ? [0.51, 0.29, 0.83][i] : 0.22;
+      const params = composed()
+        ? compositionFrame(banks[active], edits[i], i, progress)
+        : interpolate(first, last, progress, isMacro());
+      model.draw(
+        params,
+        $("orientation").selectedIndex === 1,
+        fit,
+        bg,
+        +glare.input.value,
+        +shadow.input.value,
+        fx,
+        +$("lighting").value,
+        sceneSettings(i, progress, params[3]),
+      );
+      const img = new Image();
+      img.alt = "";
+      img.src = view.toDataURL();
+      img.style.background = bg;
+      btn.prepend(img);
+    }
     btn.dataset.number = String(i + 1).padStart(2, "0");
     btn.title = name + " · " + lengthLabel(framesFor(i) / 30);
     btn.onclick = () => {
       choose(i);
-      if (banks[active] !== stills || video || sequence.checked)
+      if (!renderOnly && (banks[active] !== stills || video || sequence.checked))
         $("play").click();
     };
     $("shots").append(btn);
@@ -1323,7 +1406,8 @@ function changeBank(i, reset = false) {
   if (!reset) capture();
   active = i;
   const bank = banks[i];
-  presets = isTeaser() ? teaserShots(bank, device === "phone") : bank.shots;
+  presets = onDesk() ? scenes[sceneId].shots(device) :
+    isTeaser() ? teaserShots(bank, device === "phone") : bank.shots;
   $("targetTools").hidden = !isMacro() && bank !== glimpses;
   sliders[3].input.max = isMacro() ? 8000 : isTeaser() ? 3000 : 420;
   $("ends").hidden = $("ease").parentElement.hidden = composed();
@@ -1338,7 +1422,7 @@ function changeBank(i, reset = false) {
       : bank === stills
         ? "Static shots"
         : "Shots";
-  $("shots").classList.toggle("composed", composed());
+  $("shots").classList.toggle("composed", composed() || onDesk());
   $("compositionHint").hidden = !composed();
   $("compositionHint").textContent =
     bank === stills
@@ -1346,6 +1430,7 @@ function changeBank(i, reset = false) {
       : "One gentle loop per shot.";
   if (
     device === "phone" &&
+    !onDesk() &&
     i !== 4 &&
     !isMacro() &&
     !composed() &&
@@ -1408,11 +1493,13 @@ banks.forEach(({ name, bg, description }, i) => {
   b.title = description;
   b.onclick = () => {
     changeBank(i);
-    if (banks[active] !== stills || video || sequence.checked)
+    if (!renderOnly && (banks[active] !== stills || video || sequence.checked))
       $("play").click();
   };
   bankButtons.push(b);
-  if (banks[i] === social || banks[i] === stills) {
+  if (banks[i] === tabletop) {
+    $("deskBanks").append(b);
+  } else if (banks[i] === social || banks[i] === stills) {
     b.innerHTML =
       (banks[i] === social
         ? '<svg viewBox="0 0 24 24"><path d="M3 12q4-13 9 0t9 0"/></svg>'
@@ -1439,6 +1526,9 @@ $("remember").onclick = () => {
       JSON.stringify({
         sessions,
         layouts,
+        sceneId,
+        lastDevice,
+        deskSetup,
         device,
         active,
         fit,
@@ -1454,10 +1544,14 @@ $("remember").onclick = () => {
   }
 };
 let firstDevice = "phone";
+let firstScene = "studio";
 try {
   const saved = JSON.parse(localStorage.getItem(key));
   if (saved) {
     firstDevice = saved.device || "ipad";
+    if (Object.hasOwn(scenes, saved.sceneId)) firstScene = saved.sceneId;
+    if (saved.lastDevice) Object.assign(lastDevice, saved.lastDevice);
+    if (saved.deskSetup) Object.assign(deskSetup, saved.deskSetup);
     options.forEach((id, i) => ($(id).value = saved.values[i]));
     if (saved.layouts) Object.assign(layouts, saved.layouts);
     else
@@ -1478,7 +1572,8 @@ try {
 } catch (e) {
   console.warn(e);
 }
-loadHome(phoneWall).then(() => {
-  switchDevice(firstDevice, true);
-  new ResizeObserver(resize).observe(view.parentElement);
+Promise.all([loadHome(phoneWall), loadDesk()]).then(([, maps]) => {
+  deskMaps = maps;
+  switchDevice(firstDevice, true, firstScene);
+  if (!renderOnly) new ResizeObserver(resize).observe(view.parentElement);
 });

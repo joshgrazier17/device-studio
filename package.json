@@ -12,9 +12,10 @@
   "private": true,
   "scripts": {
     "build": "node build.cjs",
-    "test": "node check-timing.mjs && node check-compositions.mjs && node check-ipad.mjs",
+    "test": "node check-timing.mjs && node check-compositions.mjs && node check-ipad.mjs && node check-scenes.mjs",
     "test:appearance": "npm run build && node check-appearance.mjs",
-    "test:mcp": "node --test mcp/check-live.mjs && node mcp/test.mjs",
+    "test:scenes": "npm run build && node check-desk.mjs",
+    "test:mcp": "node --test mcp/check-live.mjs mcp/check-scenes.mjs && node mcp/test.mjs",
     "mcp": "node mcp/server.mjs",
     "install:mac": "node mac/launcher.mjs",
     "build:cloudflare": "npm test && npm run build && node hosting/package.mjs && node --test hosting/check.mjs"

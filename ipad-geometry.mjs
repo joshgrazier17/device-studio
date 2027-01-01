@@ -3,6 +3,7 @@ import {
   mm,
   halfWidth,
   halfHeight,
+  shoulder,
   depth,
   glassZ,
   buttonZ,
@@ -11,8 +12,7 @@ import {
 } from "./ipad-dimensions.mjs";
 
 const { PI, sin, cos, hypot } = Math;
-const shoulder = 15.25,
-  front = -0.634,
+const front = -0.634,
   back = -depth + 0.6;
 const halfSteps = 24,
   cornerSteps = 2 * halfSteps + 1;
